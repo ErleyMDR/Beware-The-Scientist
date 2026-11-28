@@ -22,11 +22,128 @@ class Game {
         // Matriz de projeção perspectiva
         this.projectionMatrix = Mat4.create();
 
+        // Define posições aleatórias para os coletáveis dentro dos limites do Floor
+        const runtimeObjectives = this._generateRandomCollectibles(
+            this.config.objectives,
+            this.config.environment
+        );
+
         // O Mundo cuida das entidades do cenário, seus buffers e seu desenho!
-        this.world = new World(this.renderer, this, models, this.config.environment, this.config.objectives, this.config.monster);
+        this.world = new World(this.renderer, this, models, this.config.environment, runtimeObjectives, this.config.monster);
 
         this.lastTime = 0;
         this._setupEvents();
+    }
+
+    /**
+     * Gera coletáveis em posições aleatórias dentro dos limites da extensão do Floor.
+     * Utiliza os parâmetros do template configurado em GameConfig.
+     */
+    _generateRandomCollectibles(objectivesConfig = {}, environmentConfig = {}) {
+        const requiredCount = objectivesConfig.totalRequiredSlides ?? 8;
+        const template = objectivesConfig.collectibles?.[0] ?? {
+            id: 1,
+            dimensions: [1.25, 1.0],
+            initialPosition: [3, 1.5, -5],
+            triggerRadius: 0.8,
+            emissiveColor: [0.7, 0.85, 1.0],
+            emissiveIntensity: 0.6,
+            rotationSpeed: 1.2,
+            floatSpeed: 2.0,
+            floatAmplitude: 0.3
+        };
+
+        // Extensão do Floor: [-floorHalf, +floorHalf] nos eixos X e Z
+        const floorSize = environmentConfig.floor?.size ?? 60;
+        const floorHalf = floorSize / 2;
+        const triggerRadius = template.triggerRadius ?? 0.8;
+        const width = template.dimensions?.[0] ?? 1.25;
+        const edgeMargin = Math.max(triggerRadius + width, Math.min(5.0, floorHalf * 0.2));
+        const maxFloorRadius = Math.max(1.0, floorHalf - edgeMargin);
+
+        // Raio máximo centrado em [0, 0, 0], limitado também pela extensão do Floor
+        const configuredRadius = objectivesConfig.spawnRadius ?? template.spawnRadius ?? maxFloorRadius;
+        const spawnRadius = Math.max(1.0, Math.min(configuredRadius, maxFloorRadius));
+
+        // Obstáculos para evitar que coletáveis nasçam dentro de objetos sólidos
+        const obstacles = [];
+        if (environmentConfig.centerCube) {
+            const c = environmentConfig.centerCube;
+            const halfW = (c.dimensions?.[0] ?? 1.5) / 2;
+            const halfD = (c.dimensions?.[2] ?? 1.5) / 2;
+            obstacles.push({
+                x: c.initialPosition?.[0] ?? 0,
+                z: c.initialPosition?.[2] ?? 0,
+                radius: Math.hypot(halfW, halfD) + triggerRadius + 1.0
+            });
+        }
+        if (Array.isArray(environmentConfig.pillars)) {
+            for (const p of environmentConfig.pillars) {
+                const halfW = (p.dimensions?.[0] ?? 1) / 2;
+                const halfD = (p.dimensions?.[2] ?? 1) / 2;
+                obstacles.push({
+                    x: p.position?.[0] ?? 0,
+                    z: p.position?.[2] ?? 0,
+                    radius: Math.hypot(halfW, halfD) + triggerRadius + 1.0
+                });
+            }
+        }
+
+        const playerPos = this.config.player?.initialPosition ?? [0, 1.7, 8];
+        const monsterPos = this.config.monster?.initialPosition ?? [0, 0, -12];
+        const minCollectibleSpacing = Math.min(12.0, spawnRadius * 0.25);
+        const baseY = template.initialPosition?.[1] ?? 1.5;
+
+        const isPositionValid = (x, z, placed) => {
+            if (Math.hypot(x - playerPos[0], z - playerPos[2]) < 4.0) return false;
+            if (Math.hypot(x - monsterPos[0], z - monsterPos[2]) < 3.0) return false;
+
+            for (const obs of obstacles) {
+                if (Math.hypot(x - obs.x, z - obs.z) < obs.radius) return false;
+            }
+
+            for (const item of placed) {
+                if (Math.hypot(x - item.initialPosition[0], z - item.initialPosition[2]) < minCollectibleSpacing) {
+                    return false;
+                }
+            }
+
+            return true;
+        };
+
+        const generated = [];
+        const maxAttempts = 100;
+
+        for (let i = 0; i < requiredCount; i++) {
+            const baseTemplate = objectivesConfig.collectibles?.[i] ?? template;
+            let chosenX = 0;
+            let chosenZ = 0;
+
+            for (let attempt = 0; attempt < maxAttempts; attempt++) {
+                // Amostragem uniforme dentro do círculo de raio spawnRadius com origem em [0, 0, 0]
+                const angle = Math.random() * Math.PI * 2;
+                const r = Math.sqrt(Math.random()) * spawnRadius;
+                const x = Math.cos(angle) * r;
+                const z = Math.sin(angle) * r;
+                chosenX = x;
+                chosenZ = z;
+                if (isPositionValid(x, z, generated)) {
+                    break;
+                }
+            }
+
+            generated.push({
+                ...baseTemplate,
+                id: i + 1,
+                initialPosition: [chosenX, baseY, chosenZ]
+            });
+        }
+
+        return {
+            ...objectivesConfig,
+            totalRequiredSlides: requiredCount,
+            collectibles: generated
+        };
     }
 
     static async create(config = new GameConfig()) {
@@ -228,9 +345,22 @@ class Game {
                 void victoryScreen.offsetWidth; // Força reflow para transição suave de opacidade
                 victoryScreen.style.opacity = "1";
                 // Chamada do jingle de vitória e validação para não tocar repetidamente
-                if (!this.jinglePlayed) {
+                if (!this.jinglePlayed && this.winJingle) {
                     this.winJingle.play().then(r => r);
                     this.jinglePlayed = true;
+                }
+
+                // Dispara a animação de confetti nos dois cantos inferiores da tela
+                const fireA = document.getElementById("cn-fire-a");
+                const fireB = document.getElementById("cn-fire-b");
+                if (fireA && fireB) {
+                    setTimeout(() => {
+                        if (!fireA.checked) {
+                            fireA.checked = true;
+                        } else {
+                            fireB.checked = true;
+                        }
+                    }, 600);
                 }
             }
         }

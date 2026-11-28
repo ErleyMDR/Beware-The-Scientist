@@ -30,7 +30,7 @@ class GameConfig {
             initialPosition: [0, 1.7, 8],
             walkSpeed: 4.5,
             sprintSpeed: 7.0, // walkSpeed * 1.5
-            totalSlides: 1,
+            totalSlides: 8,
             collider: {
                 radius: 0.4,
                 height: 1.8,
@@ -100,7 +100,8 @@ class GameConfig {
         };
 
         this.objectives = {
-            totalRequiredSlides: 1,
+            totalRequiredSlides: 8,
+            spawnRadius: 60,
             collectibles: [
                 {
                     id: 1,

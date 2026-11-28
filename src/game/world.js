@@ -58,8 +58,8 @@ class World {
         );
         this.collisionManager.add(this.centerCubeCollider);
 
-        // Objeto animado por transformações geométricas: Retângulo 2D (Página/Slide)
-        const collectibleConf = objectivesConfig.collectibles?.[0] ?? {
+        // Objetos animados por transformações geométricas: Retângulos 2D (Páginas/Slides)
+        const defaultCollectibleConf = {
             id: 1,
             dimensions: [1.25, 1.0],
             initialPosition: [3, 1.5, -5],
@@ -70,23 +70,49 @@ class World {
             floatSpeed: 2.0,
             floatAmplitude: 0.3
         };
-        this.centerRect = new Rectangle2D(
-            collectibleConf.dimensions[0], collectibleConf.dimensions[1],
-            collectibleConf.initialPosition,
-            null, null,
-            (rect, deltaTime) => {
-                rect.rotationY += collectibleConf.rotationSpeed * deltaTime;
-                const nowSec = performance.now() / 1000.0;
-                rect.position[1] = collectibleConf.initialPosition[1] + Math.sin(nowSec * collectibleConf.floatSpeed) * collectibleConf.floatAmplitude;
-                rect.updateModelMatrix();
-            },
-            collectibleConf.emissiveColor,
-            collectibleConf.emissiveIntensity
-        );
 
-        // Coletável com gatilho esférico (Trigger)
-        this.collectible = new Collectible(this.centerRect, collectibleConf);
-        this.collisionManager.add(this.collectible.collider);
+        const rawCollectibles = Array.isArray(objectivesConfig.collectibles) && objectivesConfig.collectibles.length > 0
+            ? objectivesConfig.collectibles
+            : [defaultCollectibleConf];
+
+        this.collectibles = rawCollectibles.map((conf, index) => {
+            const pos = conf.initialPosition ?? defaultCollectibleConf.initialPosition;
+            const baseY = pos[1] ?? 1.5;
+            const dims = conf.dimensions ?? defaultCollectibleConf.dimensions;
+            const rotSpeed = conf.rotationSpeed ?? defaultCollectibleConf.rotationSpeed;
+            const floatSpeed = conf.floatSpeed ?? defaultCollectibleConf.floatSpeed;
+            const floatAmplitude = conf.floatAmplitude ?? defaultCollectibleConf.floatAmplitude;
+            const phaseOffset = index * 0.9;
+
+            const rect = new Rectangle2D(
+                dims[0], dims[1],
+                pos,
+                null, null,
+                (r, deltaTime) => {
+                    r.rotationY += rotSpeed * deltaTime;
+                    const nowSec = performance.now() / 1000.0;
+                    r.position[1] = baseY + Math.sin(nowSec * floatSpeed + phaseOffset) * floatAmplitude;
+                    r.updateModelMatrix();
+                },
+                conf.emissiveColor ?? defaultCollectibleConf.emissiveColor,
+                conf.emissiveIntensity ?? defaultCollectibleConf.emissiveIntensity
+            );
+
+            // Coletável com gatilho esférico (Trigger)
+            const collectible = new Collectible(rect, { ...conf, id: conf.id ?? (index + 1) });
+            this.collisionManager.add(collectible.collider);
+
+            return {
+                config: conf,
+                rect,
+                collectible,
+                buffers: this.renderer.createMeshBuffers(rect)
+            };
+        });
+
+        // Aliases de compatibilidade para o primeiro coletável
+        this.centerRect = this.collectibles[0]?.rect ?? null;
+        this.collectible = this.collectibles[0]?.collectible ?? null;
 
         // Pilares / referências adicionais de profundidade (estáticos)
         const pillarsList = environmentConfig.pillars ?? [
@@ -139,7 +165,7 @@ class World {
         // 2. Criação dos buffers na GPU
         this.floorBuffers = this.renderer.createMeshBuffers(this.floor);
         this.cubeBuffers = this.renderer.createMeshBuffers(this.centerCube);
-        this.rectBuffers = this.renderer.createMeshBuffers(this.centerRect);
+        this.rectBuffers = this.collectibles[0]?.buffers ?? null;
         this.pillarBuffers = this.pillars.map(p => this.renderer.createMeshBuffers(p));
     }
 
@@ -153,21 +179,24 @@ class World {
             );
         }
 
-        // Atualiza a animação do slide e seu colisor esférico se ainda não foi coletado
-        if (this.collectible && !this.collectible.collected) {
-            this.centerRect.animate(deltaTime);
-            this.collectible.syncCollider();
+        // Atualiza a animação de todos os slides e seus colisores esféricos se ainda não foram coletados
+        for (let i = 0; i < this.collectibles.length; i++) {
+            const item = this.collectibles[i];
+            if (item.collectible && !item.collectible.collected) {
+                item.rect.animate(deltaTime);
+                item.collectible.syncCollider();
 
-            // Detecção de gatilho de coleta (Player x Slide)
-            if (player && player.collider) {
-                if (player.collider.intersects(this.collectible.collider)) {
-                    this.collectible.collect();
-                    this.collisionManager.remove(this.collectible.collider);
-                    player.collectedCount++;
-                    console.log(`[SLIDE COLETADO!] Total: ${player.collectedCount}/${this.collectiblesCount}`);
-                    if (player.collectedCount >= this.collectiblesCount) {
-                        if (this.game && typeof this.game.winGame === "function") {
-                            this.game.winGame();
+                // Detecção de gatilho de coleta (Player x Slide)
+                if (player && player.collider) {
+                    if (player.collider.intersects(item.collectible.collider)) {
+                        item.collectible.collect();
+                        this.collisionManager.remove(item.collectible.collider);
+                        player.collectedCount++;
+                        console.log(`[SLIDE COLETADO!] Total: ${player.collectedCount}/${this.collectiblesCount}`);
+                        if (player.collectedCount >= this.collectiblesCount) {
+                            if (this.game && typeof this.game.winGame === "function") {
+                                this.game.winGame();
+                            }
                         }
                     }
                 }
@@ -212,20 +241,23 @@ class World {
             color: this.centerCube.color
         });
 
-        // 3. Desenha o retângulo 2D (Página/Slide) apenas se ainda NÃO foi coletado
-        if (this.collectible && !this.collectible.collected) {
-            renderer.drawMesh(this.rectBuffers, this.centerRect.modelMatrix, {
-                texture: renderer.textures.pages,
-                first: 0,
-                count: 6,
-                emissiveColor: this.centerRect.emissiveColor,
-                emissiveIntensity: this.centerRect.emissiveIntensity
-            });
-            renderer.drawMesh(this.rectBuffers, this.centerRect.modelMatrix, {
-                color: this.centerRect.backColor,
-                first: 6,
-                count: 6
-            });
+        // 3. Desenha os retângulos 2D (Páginas/Slides) apenas se ainda NÃO foram coletados
+        for (let i = 0; i < this.collectibles.length; i++) {
+            const item = this.collectibles[i];
+            if (item.collectible && !item.collectible.collected) {
+                renderer.drawMesh(item.buffers, item.rect.modelMatrix, {
+                    texture: renderer.textures.pages,
+                    first: 0,
+                    count: 6,
+                    emissiveColor: item.rect.emissiveColor,
+                    emissiveIntensity: item.rect.emissiveIntensity
+                });
+                renderer.drawMesh(item.buffers, item.rect.modelMatrix, {
+                    color: item.rect.backColor,
+                    first: 6,
+                    count: 6
+                });
+            }
         }
 
         // 4. Desenha os pilares estáticos com textura de parede

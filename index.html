@@ -214,13 +214,15 @@
             z-index: 1000;
             opacity: 0;
             visibility: hidden;
-            background-color: #000;
-            transition: opacity 3.0s ease-in-out, visibility 3.0s ease-in-out;
+            overflow: hidden;
+            background-color: rgba(0, 0, 0, 0);
+            transition: background-color 3.0s ease-in-out, opacity 0.3s ease-in-out, visibility 0.3s ease-in-out;
         }
 
         #victory-screen.victory-visible {
             opacity: 1;
             visibility: visible;
+            background-color: rgba(0, 0, 0, 1);
             pointer-events: auto;
         }
 
@@ -230,13 +232,19 @@
 
         .victory-content {
             position: relative;
-            z-index: 1001;
+            z-index: 1002;
             text-align: center;
             display: flex;
             flex-direction: column;
             align-items: center;
+            opacity: 0;
+            transition: opacity 1.8s ease-in-out 0.6s;
             animation: victoryPulse 3s infinite ease-in-out;
             padding: 24px;
+        }
+
+        #victory-screen.victory-visible .victory-content {
+            opacity: 1;
         }
 
         .victory-title {
@@ -271,6 +279,14 @@
             text-shadow: 0 0 6px #000;
         }
 
+        .victory-actions {
+            display: flex;
+            gap: 16px;
+            flex-wrap: wrap;
+            justify-content: center;
+            align-items: center;
+        }
+
         .victory-btn {
             background: rgba(10, 35, 15, 0.85);
             border: 2px solid #4caf50;
@@ -297,6 +313,97 @@
             0%, 100% { transform: scale(1); }
             50% { transform: scale(1.02); }
         }
+
+        /* ANIMAÇÃO DO CONFETTI (dois cantos inferiores simultaneamente) */
+        .cn-fire {
+            position: absolute;
+            opacity: 0;
+            pointer-events: none;
+            width: 0;
+            height: 0;
+        }
+
+        .cannon-stage {
+            position: absolute;
+            inset: 0;
+            pointer-events: none;
+            overflow: hidden;
+            z-index: 1001;
+        }
+
+        /* Canto inferior esquerdo, disparando para a direita */
+        .cannon-left {
+            --cn-x: 16px;
+            --cn-dir: 1;
+        }
+
+        /* Canto inferior direito, disparando para a esquerda */
+        .cannon-right {
+            --cn-x: calc(100% - 16px);
+            --cn-dir: -1;
+        }
+
+        .cannon-piece {
+            position: absolute;
+            left: var(--cn-x);
+            bottom: 16px;
+            width: 10px;
+            height: 18px;
+            border-radius: 2px;
+            opacity: 0;
+            animation: confetti-cannon 2.0s linear 1 forwards;
+            animation-name: none;
+        }
+
+        /* Dois labels no mesmo lugar, alternando entre os dois radios para re-disparar */
+        .cn-btn-b { display: none; }
+        .cn-fire-a:checked ~ .victory-content .cn-btn-a { display: none; }
+        .cn-fire-a:checked ~ .victory-content .cn-btn-b { display: inline-block; }
+
+        .cn-fire-a:checked ~ .cannon-stage .cannon-piece {
+            animation-name: confetti-cannon;
+        }
+
+        .cn-fire-b:checked ~ .cannon-stage .cannon-piece {
+            animation-name: confetti-cannon-again;
+        }
+
+        @keyframes confetti-cannon {
+            0%   { transform: translate(calc(var(--dx) * 0 * var(--cn-dir)), calc(var(--peak) * 0)) rotate(0deg) scale(.35); opacity: 0; }
+            8%   { transform: translate(calc(var(--dx) * .12 * var(--cn-dir)), calc(var(--peak) * -.42)) rotate(60deg) scale(1); opacity: 1; }
+            45%  { transform: translate(calc(var(--dx) * .55 * var(--cn-dir)), calc(var(--peak) * -1)) rotate(300deg) scale(1); }
+            65%  { transform: translate(calc(var(--dx) * .75 * var(--cn-dir)), calc(var(--peak) * -.82)) rotate(420deg) scale(1); opacity: 1; }
+            100% { transform: translate(calc(var(--dx) * 1 * var(--cn-dir)), calc(var(--peak) * .25)) rotate(620deg) scale(1); opacity: 0; }
+        }
+
+        @keyframes confetti-cannon-again {
+            0%   { transform: translate(calc(var(--dx) * 0 * var(--cn-dir)), calc(var(--peak) * 0)) rotate(0deg) scale(.35); opacity: 0; }
+            8%   { transform: translate(calc(var(--dx) * .12 * var(--cn-dir)), calc(var(--peak) * -.42)) rotate(60deg) scale(1); opacity: 1; }
+            45%  { transform: translate(calc(var(--dx) * .55 * var(--cn-dir)), calc(var(--peak) * -1)) rotate(300deg) scale(1); }
+            65%  { transform: translate(calc(var(--dx) * .75 * var(--cn-dir)), calc(var(--peak) * -.82)) rotate(420deg) scale(1); opacity: 1; }
+            100% { transform: translate(calc(var(--dx) * 1 * var(--cn-dir)), calc(var(--peak) * .25)) rotate(620deg) scale(1); opacity: 0; }
+        }
+
+        /* 18 peças por canhão, espalhando do tiro mais raso ao mais alto */
+        .cannon-piece:nth-child(1)  { --dx: 54vw; --peak: 32vh; background: #c084fc; width: 12px; height: 8px; }
+        .cannon-piece:nth-child(2)  { --dx: 48vw; --peak: 42vh; background: #ffd444; width: 9px;  height: 16px; }
+        .cannon-piece:nth-child(3)  { --dx: 42vw; --peak: 54vh; background: #4caf50; width: 11px; height: 14px; animation-delay: 0.03s; }
+        .cannon-piece:nth-child(4)  { --dx: 36vw; --peak: 65vh; background: #38bdf8; width: 8px;  height: 18px; animation-delay: 0.05s; }
+        .cannon-piece:nth-child(5)  { --dx: 30vw; --peak: 76vh; background: #fb7185; width: 12px; height: 12px; border-radius: 50%; animation-delay: 0.02s; }
+        .cannon-piece:nth-child(6)  { --dx: 24vw; --peak: 84vh; background: #69f0ae; width: 10px; height: 16px; animation-delay: 0.07s; }
+        .cannon-piece:nth-child(7)  { --dx: 50vw; --peak: 38vh; background: #f472b6; width: 14px; height: 9px; animation-delay: 0.04s; }
+        .cannon-piece:nth-child(8)  { --dx: 45vw; --peak: 50vh; background: #facc15; width: 9px;  height: 15px; animation-delay: 0.08s; }
+        .cannon-piece:nth-child(9)  { --dx: 38vw; --peak: 60vh; background: #34d399; width: 11px; height: 17px; animation-delay: 0.01s; }
+        .cannon-piece:nth-child(10) { --dx: 32vw; --peak: 71vh; background: #a78bfa; width: 8px;  height: 14px; animation-delay: 0.09s; }
+        .cannon-piece:nth-child(11) { --dx: 27vw; --peak: 79vh; background: #fb923c; width: 12px; height: 10px; animation-delay: 0.06s; }
+        .cannon-piece:nth-child(12) { --dx: 20vw; --peak: 86vh; background: #22d3ee; width: 10px; height: 16px; animation-delay: 0.10s; }
+        .cannon-piece:nth-child(13) { --dx: 52vw; --peak: 45vh; background: #81c784; width: 11px; height: 11px; border-radius: 50%; animation-delay: 0.11s; }
+        .cannon-piece:nth-child(14) { --dx: 40vw; --peak: 57vh; background: #f87171; width: 9px;  height: 18px; animation-delay: 0.03s; }
+        .cannon-piece:nth-child(15) { --dx: 34vw; --peak: 68vh; background: #fde047; width: 13px; height: 8px; animation-delay: 0.07s; }
+        .cannon-piece:nth-child(16) { --dx: 28vw; --peak: 74vh; background: #4ade80; width: 10px; height: 15px; animation-delay: 0.05s; }
+        .cannon-piece:nth-child(17) { --dx: 22vw; --peak: 82vh; background: #e879f9; width: 8px;  height: 16px; animation-delay: 0.12s; }
+        .cannon-piece:nth-child(18) { --dx: 16vw; --peak: 88vh; background: #a5d6a7; width: 11px; height: 13px; animation-delay: 0.04s; }
+
     </style>
 
     <!-- Bibliotecas de Álgebra Linear e Módulos do Jogo -->
@@ -351,13 +458,65 @@
             </div>
         </div>
 
-        <!-- Tela de Vitória com Escurecimento Gradual e Texto Verde -->
+        <!-- Tela de Vitória com Escurecimento Gradual, Texto Verde e Confetti nos dois cantos -->
         <div id="victory-screen" class="victory-hidden">
+            <!-- Dois radios ocultos que alternam animation-name para permitir múltiplos disparos -->
+            <input type="radio" name="cn-fire" id="cn-fire-a" class="cn-fire cn-fire-a">
+            <input type="radio" name="cn-fire" id="cn-fire-b" class="cn-fire cn-fire-b">
+
+            <!-- Canhão inferior esquerdo (dispara para a direita) -->
+            <div class="cannon-stage cannon-left" aria-hidden="true">
+                <div class="cannon-piece"></div>
+                <div class="cannon-piece"></div>
+                <div class="cannon-piece"></div>
+                <div class="cannon-piece"></div>
+                <div class="cannon-piece"></div>
+                <div class="cannon-piece"></div>
+                <div class="cannon-piece"></div>
+                <div class="cannon-piece"></div>
+                <div class="cannon-piece"></div>
+                <div class="cannon-piece"></div>
+                <div class="cannon-piece"></div>
+                <div class="cannon-piece"></div>
+                <div class="cannon-piece"></div>
+                <div class="cannon-piece"></div>
+                <div class="cannon-piece"></div>
+                <div class="cannon-piece"></div>
+                <div class="cannon-piece"></div>
+                <div class="cannon-piece"></div>
+            </div>
+
+            <!-- Canhão inferior direito (dispara para a esquerda) -->
+            <div class="cannon-stage cannon-right" aria-hidden="true">
+                <div class="cannon-piece"></div>
+                <div class="cannon-piece"></div>
+                <div class="cannon-piece"></div>
+                <div class="cannon-piece"></div>
+                <div class="cannon-piece"></div>
+                <div class="cannon-piece"></div>
+                <div class="cannon-piece"></div>
+                <div class="cannon-piece"></div>
+                <div class="cannon-piece"></div>
+                <div class="cannon-piece"></div>
+                <div class="cannon-piece"></div>
+                <div class="cannon-piece"></div>
+                <div class="cannon-piece"></div>
+                <div class="cannon-piece"></div>
+                <div class="cannon-piece"></div>
+                <div class="cannon-piece"></div>
+                <div class="cannon-piece"></div>
+                <div class="cannon-piece"></div>
+            </div>
+
             <div class="victory-content">
                 <h1 class="victory-title">VOCÊ VENCEU!</h1>
                 <p class="victory-subtitle">PARABÉNS, AGORA VOLTE AO QUE ESTAVA FAZENDO.</p>
                 <p class="victory-hint">Pressione <span class="key">R</span> para reiniciar</p>
-                <button class="victory-btn" onclick="location.reload()">Jogar Novamente</button>
+                <div class="victory-actions">
+                    <button class="victory-btn" onclick="location.reload()">Jogar Novamente</button>
+                    <label for="cn-fire-a" class="victory-btn cn-btn-a">Comemorar</label>
+                    <label for="cn-fire-b" class="victory-btn cn-btn-b">Comemorar</label>
+                </div>
             </div>
         </div>
     </div>
