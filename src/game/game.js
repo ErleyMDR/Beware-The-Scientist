@@ -6,8 +6,12 @@ class Game {
     constructor(canvas, textures, models, config = new GameConfig()) {
         this.state = "PLAYING";
         this.gameOverDisplayed = false;
+        this.gameWinDisplayed = false;
         this.canvas = canvas;
         this.config = config;
+
+        this.winJingle = new Audio("src/assets/sound/ShiftComplete.ogg")
+        this.jinglePlayed = false;
 
         this.renderer = new WebGLRenderer(this.canvas, textures, models);
         this.renderer.setAmbientLight(this.config.lighting.ambient.color);
@@ -19,7 +23,7 @@ class Game {
         this.projectionMatrix = Mat4.create();
 
         // O Mundo cuida das entidades do cenário, seus buffers e seu desenho!
-        this.world = new World(this.renderer, models, this.config.environment, this.config.objectives, this.config.monster);
+        this.world = new World(this.renderer, this, models, this.config.environment, this.config.objectives, this.config.monster);
 
         this.lastTime = 0;
         this._setupEvents();
@@ -101,8 +105,8 @@ class Game {
                 }
             }
 
-            // Tecla R para reiniciar se estiver em Game Over
-            if (this.state === "GAME_OVER" && e.key.toLowerCase() === 'r') {
+            // Tecla R para reiniciar se estiver em Game Over ou Vitória
+            if ((this.state === "GAME_OVER" || this.state === "GAME_WON") && e.key.toLowerCase() === 'r') {
                 location.reload();
             }
         });
@@ -118,16 +122,16 @@ class Game {
         this.lastTime = currentTime;
 
         // Se o player foi abatido, transiciona para GAME_OVER
-        if (!this.player.alive && this.state !== "GAME_OVER") {
+        if (!this.player.alive && this.state !== "GAME_OVER" && this.state !== "GAME_WON") {
             this.gameOver();
         }
 
-        if (this.state === "GAME_OVER") {
-            // Em estado de Game Over, o cenário não realiza animações, apenas renderiza como fundo
+        if (this.state === "GAME_OVER" || this.state === "GAME_WON") {
+            // Em estado de Game Over ou Vitória, o cenário não realiza animações, apenas renderiza como fundo
             this.render();
         } else {
             this.update(deltaTime);
-            if (!this.player.alive && this.state !== "GAME_OVER") {
+            if (!this.player.alive && this.state !== "GAME_OVER" && this.state !== "GAME_WON") {
                 this.gameOver();
             }
             this.render();
@@ -176,14 +180,60 @@ class Game {
             case "GAME_OVER":
                 this.renderGameOver();
                 break;
+            case "GAME_WON":
+                this.renderWinGame();
+                break;
             case "PLAYING":
             default:
                 break;
         }
     }
 
+    winGame() {
+        if (this.state !== "GAME_OVER") {
+            this.state = "GAME_WON";
+        }
+    }
+
     gameOver() {
-        this.state = "GAME_OVER";
+        if (this.state !== "GAME_WON") {
+            this.state = "GAME_OVER";
+        }
+    }
+
+    renderWinGame() {
+        if (!this.gameWinDisplayed) {
+            this.gameWinDisplayed = true;
+
+            // Libera o travamento do mouse
+            if (document.exitPointerLock) {
+                document.exitPointerLock();
+            }
+
+            // Oculta HUD, retículo e prompt de clique
+            const hud = document.getElementById("hud");
+            if (hud) hud.style.display = "none";
+            const crosshair = document.getElementById("crosshair");
+            if (crosshair) crosshair.style.display = "none";
+            const clickPrompt = document.getElementById("click-prompt");
+            if (clickPrompt) clickPrompt.style.display = "none";
+
+            // Exibe a tela de vitória que escurece gradualmente até o preto total
+            const victoryScreen = document.getElementById("victory-screen");
+            if (victoryScreen) {
+                victoryScreen.classList.remove("victory-hidden");
+                victoryScreen.classList.add("victory-visible");
+                victoryScreen.style.display = "flex";
+                victoryScreen.style.visibility = "visible";
+                void victoryScreen.offsetWidth; // Força reflow para transição suave de opacidade
+                victoryScreen.style.opacity = "1";
+                // Chamada do jingle de vitória e validação para não tocar repetidamente
+                if (!this.jinglePlayed) {
+                    this.winJingle.play().then(r => r);
+                    this.jinglePlayed = true;
+                }
+            }
+        }
     }
 
     renderGameOver() {

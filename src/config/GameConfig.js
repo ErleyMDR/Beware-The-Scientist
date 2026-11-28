@@ -30,7 +30,7 @@ class GameConfig {
             initialPosition: [0, 1.7, 8],
             walkSpeed: 4.5,
             sprintSpeed: 7.0, // walkSpeed * 1.5
-            totalSlides: 8,
+            totalSlides: 1,
             collider: {
                 radius: 0.4,
                 height: 1.8,
@@ -63,7 +63,7 @@ class GameConfig {
 
         this.environment = {
             floor: {
-                size: 60,
+                size: 400,
                 repeatUV: 50
             },
             centerCube: {
@@ -100,7 +100,7 @@ class GameConfig {
         };
 
         this.objectives = {
-            totalRequiredSlides: 8,
+            totalRequiredSlides: 1,
             collectibles: [
                 {
                     id: 1,
@@ -108,7 +108,7 @@ class GameConfig {
                     initialPosition: [3, 1.5, -5],
                     triggerRadius: 0.8,
                     emissiveColor: [0.7, 0.85, 1.0],
-                    emissiveIntensity: 0.3,
+                    emissiveIntensity: 0.6,
                     rotationSpeed: 1.2,
                     floatSpeed: 2.0,
                     floatAmplitude: 0.3

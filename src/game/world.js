@@ -5,8 +5,21 @@
  */
 
 class World {
-    constructor(renderer, models = {}, environmentConfig = {}, objectivesConfig = {}, monsterConfig = {}) {
+    constructor(renderer, game, models = {}, environmentConfig = {}, objectivesConfig = {}, monsterConfig = {}) {
+        // Suporte flexível caso os argumentos sejam invertidos (game, renderer)
+        if (renderer && typeof renderer.createMeshBuffers !== "function" && game && typeof game.createMeshBuffers === "function") {
+            const temp = renderer;
+            renderer = game;
+            game = temp;
+        }
+
         this.renderer = renderer;
+        this.game = game;
+
+        // Quantidade total necessária de coletáveis para vencer o jogo
+        this.collectiblesCount = objectivesConfig?.totalRequiredSlides 
+            ?? objectivesConfig?.collectibles?.totalRequiredSlides 
+            ?? (objectivesConfig?.collectibles?.length ? objectivesConfig.collectibles.length : 1);
 
         // Gerenciador central de colisões e visibilidade
         this.collisionManager = new CollisionManager();
@@ -112,7 +125,7 @@ class World {
                 monsterConfig.scale ?? [1, 1, 1]
             );
             this.monster = new Monster(this.monsterModel, monsterConfig);
-            this.monsterBuffers = renderer.createMeshBuffers(this.monsterModel);
+            this.monsterBuffers = this.renderer.createMeshBuffers(this.monsterModel);
             this.monsterAI = new MonsterAI();
 
             // Adiciona o colisor do monstro ao gerenciador de física
@@ -124,10 +137,10 @@ class World {
         }
 
         // 2. Criação dos buffers na GPU
-        this.floorBuffers = renderer.createMeshBuffers(this.floor);
-        this.cubeBuffers = renderer.createMeshBuffers(this.centerCube);
-        this.rectBuffers = renderer.createMeshBuffers(this.centerRect);
-        this.pillarBuffers = this.pillars.map(p => renderer.createMeshBuffers(p));
+        this.floorBuffers = this.renderer.createMeshBuffers(this.floor);
+        this.cubeBuffers = this.renderer.createMeshBuffers(this.centerCube);
+        this.rectBuffers = this.renderer.createMeshBuffers(this.centerRect);
+        this.pillarBuffers = this.pillars.map(p => this.renderer.createMeshBuffers(p));
     }
 
     update(deltaTime, player, camera, aspect) {
@@ -151,7 +164,12 @@ class World {
                     this.collectible.collect();
                     this.collisionManager.remove(this.collectible.collider);
                     player.collectedCount++;
-                    console.log(`[SLIDE COLETADO!] Total: ${player.collectedCount}/${player.totalSlides}`);
+                    console.log(`[SLIDE COLETADO!] Total: ${player.collectedCount}/${this.collectiblesCount}`);
+                    if (player.collectedCount >= this.collectiblesCount) {
+                        if (this.game && typeof this.game.winGame === "function") {
+                            this.game.winGame();
+                        }
+                    }
                 }
             }
         }
