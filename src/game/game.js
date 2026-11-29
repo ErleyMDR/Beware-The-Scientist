@@ -74,26 +74,37 @@ class Game {
         const configuredRadius = objectivesConfig.spawnRadius ?? template.spawnRadius ?? maxFloorRadius;
         const spawnRadius = Math.max(1.0, Math.min(configuredRadius, maxFloorRadius));
 
-        // Obstáculos para evitar que coletáveis nasçam dentro de objetos sólidos
-        const obstacles = [];
+        // Obstáculos retangulares (AABB no plano XZ) para evitar spawn dentro de paredes, pilares ou cubo
+        const obstacleBoxes = [];
+        const pad = triggerRadius + 1.0;
+
         if (environmentConfig.centerCube) {
             const c = environmentConfig.centerCube;
-            const halfW = (c.dimensions?.[0] ?? 1.5) / 2;
-            const halfD = (c.dimensions?.[2] ?? 1.5) / 2;
-            obstacles.push({
+            obstacleBoxes.push({
                 x: c.initialPosition?.[0] ?? 0,
                 z: c.initialPosition?.[2] ?? 0,
-                radius: Math.hypot(halfW, halfD) + triggerRadius + 1.0
+                halfW: (c.dimensions?.[0] ?? 1.5) / 2 + pad,
+                halfD: (c.dimensions?.[2] ?? 1.5) / 2 + pad
             });
         }
         if (Array.isArray(environmentConfig.pillars)) {
             for (const p of environmentConfig.pillars) {
-                const halfW = (p.dimensions?.[0] ?? 1) / 2;
-                const halfD = (p.dimensions?.[2] ?? 1) / 2;
-                obstacles.push({
+                obstacleBoxes.push({
                     x: p.position?.[0] ?? 0,
                     z: p.position?.[2] ?? 0,
-                    radius: Math.hypot(halfW, halfD) + triggerRadius + 1.0
+                    halfW: (p.dimensions?.[0] ?? 1) / 2 + pad,
+                    halfD: (p.dimensions?.[2] ?? 1) / 2 + pad
+                });
+            }
+        }
+        if (environmentConfig.maze && typeof World !== "undefined" && typeof World.buildMazeWalls === "function") {
+            const mazeWalls = World.buildMazeWalls(environmentConfig.maze);
+            for (const w of mazeWalls) {
+                obstacleBoxes.push({
+                    x: w.position[0],
+                    z: w.position[2],
+                    halfW: w.dimensions[0] / 2 + pad,
+                    halfD: w.dimensions[2] / 2 + pad
                 });
             }
         }
@@ -103,13 +114,20 @@ class Game {
         const minCollectibleSpacing = Math.min(12.0, spawnRadius * 0.25);
         const baseY = template.initialPosition?.[1] ?? 1.5;
 
-        const isPositionValid = (x, z, placed) => {
+        const isPositionFree = (x, z) => {
             if (Math.hypot(x - playerPos[0], z - playerPos[2]) < 4.0) return false;
             if (Math.hypot(x - monsterPos[0], z - monsterPos[2]) < 3.0) return false;
 
-            for (const obs of obstacles) {
-                if (Math.hypot(x - obs.x, z - obs.z) < obs.radius) return false;
+            for (const box of obstacleBoxes) {
+                if (Math.abs(x - box.x) < box.halfW && Math.abs(z - box.z) < box.halfD) {
+                    return false;
+                }
             }
+            return true;
+        };
+
+        const isPositionValid = (x, z, placed) => {
+            if (!isPositionFree(x, z)) return false;
 
             for (const item of placed) {
                 if (Math.hypot(x - item.initialPosition[0], z - item.initialPosition[2]) < minCollectibleSpacing) {
@@ -121,12 +139,13 @@ class Game {
         };
 
         const generated = [];
-        const maxAttempts = 100;
+        const maxAttempts = 300;
 
         for (let i = 0; i < requiredCount; i++) {
             const baseTemplate = objectivesConfig.collectibles?.[i] ?? template;
             let chosenX = 0;
             let chosenZ = 0;
+            let found = false;
 
             for (let attempt = 0; attempt < maxAttempts; attempt++) {
                 // Amostragem uniforme dentro do círculo de raio spawnRadius com origem em [0, 0, 0]
@@ -134,11 +153,22 @@ class Game {
                 const r = Math.sqrt(Math.random()) * spawnRadius;
                 const x = Math.cos(angle) * r;
                 const z = Math.sin(angle) * r;
-                chosenX = x;
-                chosenZ = z;
                 if (isPositionValid(x, z, generated)) {
+                    chosenX = x;
+                    chosenZ = z;
+                    found = true;
                     break;
                 }
+                if (isPositionFree(x, z)) {
+                    chosenX = x;
+                    chosenZ = z;
+                }
+            }
+
+            // Fallback seguro caso a grade esteja muito densa
+            if (!found && !isPositionFree(chosenX, chosenZ)) {
+                chosenX = 0;
+                chosenZ = 0;
             }
 
             generated.push({

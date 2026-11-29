@@ -188,12 +188,14 @@ class Cube extends GeometryObject {
         depth = 1,
         position = [0, 0, 0],
         color = [0.8, 0.2, 0.2, 1.0],
-        animateFunc = null
+        animateFunc = null,
+        tileUVSize = null
     ) {
         super(animateFunc);
         this.width = width;
         this.height = height;
         this.depth = depth;
+        this.tileUVSize = tileUVSize;
 
         Vec3.set(this.position, ...position);
         this.rotationX = 0;
@@ -253,15 +255,33 @@ class Cube extends GeometryObject {
             -1,  0,  0,  -1,  0,  0,  -1,  0,  0
         ]);
 
-        const uvFace = [
-            0, 0,  1, 0,  1, 1,
-            0, 0,  1, 1,  0, 1
+        const makeFaceUV = (uScale, vScale) => [
+            0, 0,  uScale, 0,  uScale, vScale,
+            0, 0,  uScale, vScale,  0, vScale
         ];
-        const texCoords = [];
-        for (let i = 0; i < 6; i++) {
-            texCoords.push(...uvFace);
+
+        if (this.tileUVSize && this.tileUVSize > 0) {
+            const t = this.tileUVSize;
+            const uW = this.width / t;
+            const uD = this.depth / t;
+            const vH = this.height / t;
+            const vD = this.depth / t;
+            this.texCoords = new Float32Array([
+                ...makeFaceUV(uW, vH), // Frente (+Z)
+                ...makeFaceUV(uW, vH), // Trás (-Z)
+                ...makeFaceUV(uW, vD), // Cima (+Y)
+                ...makeFaceUV(uW, vD), // Baixo (-Y)
+                ...makeFaceUV(uD, vH), // Direita (+X)
+                ...makeFaceUV(uD, vH)  // Esquerda (-X)
+            ]);
+        } else {
+            const uvFace = makeFaceUV(1, 1);
+            const texCoords = [];
+            for (let i = 0; i < 6; i++) {
+                texCoords.push(...uvFace);
+            }
+            this.texCoords = new Float32Array(texCoords);
         }
-        this.texCoords = new Float32Array(texCoords);
         this.vertexCount = 36;
     }
 }

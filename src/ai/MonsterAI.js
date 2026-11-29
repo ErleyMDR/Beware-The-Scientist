@@ -239,14 +239,14 @@ class MonsterAI {
                 }
                 break;
 
-            // case "CHASING":
-            //     // Perseguir o jogador!
-            //     if (distanceToPlayer <= monster.detectionDistance) {
-            //         this.seek(monster, player, deltaTime, collisionManager);
-            //     } else {
-            //         monster.state = "IDLE";
-            //     }
-            //     break;
+            case "CHASING":
+                // Perseguir o jogador!
+                if (distanceToPlayer <= monster.detectionDistance) {
+                    this.seek(monster, player, deltaTime, collisionManager);
+                } else {
+                    monster.state = "IDLE";
+                }
+                break;
         }
     }
 }

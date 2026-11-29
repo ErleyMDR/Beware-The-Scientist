@@ -136,6 +136,32 @@ class World {
             return this.collisionManager.add(aabb);
         });
 
+        // Estrutura do labirinto (gerada a partir de GameConfig.environment.maze)
+        const mazeWallConfigs = World.buildMazeWalls(environmentConfig.maze);
+        this.mazeWallConfigs = mazeWallConfigs;
+        this.mazeWalls = mazeWallConfigs.map(w =>
+            new Cube(
+                w.dimensions[0],
+                w.dimensions[1],
+                w.dimensions[2],
+                w.position,
+                w.color ?? [1.0, 1.0, 1.0, 1.0],
+                null,
+                w.tileUVSize ?? 3.0
+            )
+        );
+
+        // Colisores AABB para todas as paredes do labirinto (bloqueiam movimento e visão)
+        this.mazeWallColliders = this.mazeWalls.map((wall, i) => {
+            const w = mazeWallConfigs[i];
+            const aabb = AABBCollider.fromCube(w.position, w.dimensions, {
+                parentEntity: wall,
+                blocksMovement: true,
+                blocksVision: true
+            });
+            return this.collisionManager.add(aabb);
+        });
+
         // 1b. Instanciação do Monstro (Modelo OBJ + Entidade + Colisor em Cápsula)
         this.monsterModel = null;
         this.monster = null;
@@ -167,6 +193,90 @@ class World {
         this.cubeBuffers = this.renderer.createMeshBuffers(this.centerCube);
         this.rectBuffers = this.collectibles[0]?.buffers ?? null;
         this.pillarBuffers = this.pillars.map(p => this.renderer.createMeshBuffers(p));
+        this.mazeWallBuffers = this.mazeWalls.map(w => this.renderer.createMeshBuffers(w));
+    }
+
+    /**
+     * Constrói os descritores de paredes do labirinto ({ dimensions, position, tileUVSize })
+     * a partir da configuração em GameConfig.environment.maze.
+     */
+    static buildMazeWalls(mazeConfig = {}) {
+        const result = [];
+        if (!mazeConfig) return result;
+
+        const cellSize = mazeConfig.cellSize ?? 10;
+        const wallHeight = mazeConfig.wallHeight ?? 4.0;
+        const tileUVSize = mazeConfig.tileUVSize ?? 3.0;
+        const wallY = wallHeight / 2.0;
+
+        if (Array.isArray(mazeConfig.layout) && mazeConfig.layout.length > 0) {
+            const rows = mazeConfig.layout.length;
+            const cols = Math.max(...mazeConfig.layout.map(r => r.length));
+            const visited = Array.from({ length: rows }, () => Array(cols).fill(false));
+
+            const isWall = (r, c) =>
+                r >= 0 && r < rows && c >= 0 && c < cols &&
+                mazeConfig.layout[r][c] === "#" && !visited[r][c];
+
+            const halfRows = (rows - 1) / 2.0;
+            const halfCols = (cols - 1) / 2.0;
+
+            for (let r = 0; r < rows; r++) {
+                for (let c = 0; c < cols; c++) {
+                    if (!isWall(r, c)) continue;
+
+                    // Expande largura horizontal (colunas)
+                    let widthCells = 1;
+                    while (isWall(r, c + widthCells)) {
+                        widthCells++;
+                    }
+
+                    // Expande profundidade vertical (linhas) enquanto toda a faixa for '#'
+                    let depthCells = 1;
+                    outer: while (r + depthCells < rows) {
+                        for (let k = 0; k < widthCells; k++) {
+                            if (!isWall(r + depthCells, c + k)) {
+                                break outer;
+                            }
+                        }
+                        depthCells++;
+                    }
+
+                    for (let dr = 0; dr < depthCells; dr++) {
+                        for (let dc = 0; dc < widthCells; dc++) {
+                            visited[r + dr][c + dc] = true;
+                        }
+                    }
+
+                    const w = widthCells * cellSize;
+                    const d = depthCells * cellSize;
+                    const centerCol = c + (widthCells - 1) / 2.0;
+                    const centerRow = r + (depthCells - 1) / 2.0;
+                    const x = (centerCol - halfCols) * cellSize;
+                    const z = (centerRow - halfRows) * cellSize;
+
+                    result.push({
+                        dimensions: [w, wallHeight, d],
+                        position: [x, wallY, z],
+                        tileUVSize
+                    });
+                }
+            }
+        }
+
+        if (Array.isArray(mazeConfig.walls)) {
+            for (const wall of mazeConfig.walls) {
+                if (!wall || !wall.dimensions || !wall.position) continue;
+                result.push({
+                    dimensions: wall.dimensions,
+                    position: wall.position,
+                    color: wall.color,
+                    tileUVSize: wall.tileUVSize ?? tileUVSize
+                });
+            }
+        }
+
+        return result;
     }
 
     update(deltaTime, player, camera, aspect) {
@@ -263,6 +373,13 @@ class World {
         // 4. Desenha os pilares estáticos com textura de parede
         for (let i = 0; i < this.pillars.length; i++) {
             renderer.drawMesh(this.pillarBuffers[i], this.pillars[i].modelMatrix, {
+                texture: renderer.textures.walls
+            });
+        }
+
+        // 4b. Desenha as paredes do labirinto com a mesma textura dos pilares
+        for (let i = 0; i < this.mazeWalls.length; i++) {
+            renderer.drawMesh(this.mazeWallBuffers[i], this.mazeWalls[i].modelMatrix, {
                 texture: renderer.textures.walls
             });
         }
