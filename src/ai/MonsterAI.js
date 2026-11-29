@@ -10,6 +10,9 @@
 
 class MonsterAI {
     constructor() {
+        // Estado booleano que permite desativar a perseguição (Ctrl+K no Modo Debug)
+        this.chaseEnabled = true;
+
         // Reutilizáveis para evitar alocações por frame
         this._direction = Vec3.create();
         this._samplePoint = Vec3.create();
@@ -121,7 +124,16 @@ class MonsterAI {
      * @param {number} deltaTime
      * @param {CollisionManager} [collisionManager=null]
      */
+    /** Verifica se o jogador está dentro do alcance vertical do monstro (evita morte durante voo no Modo Debug). */
+    _isWithinVerticalReach(monster, player) {
+        const playerFeetY = player.camera.position[1] - (player.eyeHeight ?? 1.7);
+        const monsterTopY = monster.position[1] + (monster.height ?? 2.85);
+        return playerFeetY <= monsterTopY + 0.5;
+    }
+
     seek(monster, player, deltaTime, collisionManager = null) {
+        if (!this.chaseEnabled) return;
+
         const targetPos = player.camera.position;
 
         const dx = targetPos[0] - monster.position[0];
@@ -133,9 +145,13 @@ class MonsterAI {
         const contactDistance = playerRadius + monsterRadius + 0.35;
         const attackDistance = Math.max(contactDistance, monster.stopDistance ?? 1.5);
 
-        if (distance <= attackDistance) {
+        if (distance <= attackDistance && this._isWithinVerticalReach(monster, player)) {
             monster.state = "ATTACKING";
             player.kill();
+            return;
+        }
+
+        if (distance < 1e-4) {
             return;
         }
 
@@ -193,15 +209,18 @@ class MonsterAI {
         const distanceToPlayer = Math.hypot(dx, dz);
 
         // 2. Verificação de Ataque / Colisão Letal Imediata
-        // Se o monstro já alcançou o jogador (dentro da distância de ataque ou colisão física),
-        // ele ataca imediatamente, mesmo que o jogador esteja olhando ou tente congelá-lo à queima-roupa!
+        // Respeita alcance vertical para permitir que o Dev sobrevoe o mapa no Modo Debug sem morrer
+        const withinVerticalReach = this._isWithinVerticalReach(monster, player);
+
         const playerRadius = player.radius ?? 0.4;
         const monsterRadius = monster.radius ?? 0.5;
         const contactDistance = playerRadius + monsterRadius + 0.35; // ~1.25m
         const attackDistance = Math.max(contactDistance, monster.stopDistance ?? 1.5);
 
-        const isColliding = (player.collider && monster.collider && player.collider.intersects(monster.collider)) ||
-                            (distanceToPlayer <= attackDistance);
+        const isColliding = withinVerticalReach && (
+            (player.collider && monster.collider && player.collider.intersects(monster.collider)) ||
+            (distanceToPlayer <= attackDistance)
+        );
 
         if (isColliding || monster.state === "ATTACKING") {
             monster.state = "ATTACKING";
@@ -240,9 +259,11 @@ class MonsterAI {
                 break;
 
             case "CHASING":
-                // Perseguir o jogador!
+                // Perseguir o jogador (validando booleano de estado do modo debug)
                 if (distanceToPlayer <= monster.detectionDistance) {
-                    this.seek(monster, player, deltaTime, collisionManager);
+                    if (this.chaseEnabled) {
+                        this.seek(monster, player, deltaTime, collisionManager);
+                    }
                 } else {
                     monster.state = "IDLE";
                 }

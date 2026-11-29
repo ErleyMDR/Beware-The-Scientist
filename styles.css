@@ -220,6 +220,48 @@ canvas {
     width: 220px;
 }
 
+/* Contador de FPS (Modo Debug - canto superior direito, font-size 11) */
+#debug-fps {
+    position: absolute;
+    top: 14px;
+    right: 20px;
+    background: rgba(10, 10, 15, 0.8);
+    color: #00e676;
+    font-family: monospace;
+    font-size: 11px;
+    font-weight: 700;
+    padding: 4px 10px;
+    border-radius: 4px;
+    border: 1px solid rgba(0, 230, 118, 0.4);
+    pointer-events: none;
+    z-index: 20;
+    letter-spacing: 0.5px;
+}
+
+/* Contador de Slides Coletados (canto superior direito, abaixo do espaço do FPS) */
+#slides-counter {
+    position: absolute;
+    top: 44px;
+    right: 20px;
+    background: rgba(10, 10, 15, 0.75);
+    padding: 10px 16px;
+    border-radius: 8px;
+    border-right: 3px solid #e53935;
+    font-size: 14px;
+    font-weight: 600;
+    color: #eee;
+    pointer-events: none;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
+    z-index: 10;
+}
+
+#slides-counter span {
+    color: #ffeb3b;
+    font-family: monospace;
+    font-size: 15px;
+    margin-left: 4px;
+}
+
 #click-prompt {
     position: absolute;
     bottom: 24px;

@@ -303,6 +303,9 @@ class World {
                         this.collisionManager.remove(item.collectible.collider);
                         player.collectedCount++;
                         console.log(`[SLIDE COLETADO!] Total: ${player.collectedCount}/${this.collectiblesCount}`);
+                        if (this.game && typeof this.game.updateSlidesHUD === "function") {
+                            this.game.updateSlidesHUD();
+                        }
                         if (player.collectedCount >= this.collectiblesCount) {
                             if (this.game && typeof this.game.winGame === "function") {
                                 this.game.winGame();
@@ -319,13 +322,20 @@ class World {
             const dz = player.camera.position[2] - this.monster.position[2];
             const distToMonster = Math.hypot(dx, dz);
 
+            // Impede que o jogador morra caso esteja sobrevoando o monstro em altitude no Modo Debug
+            const playerFeetY = player.camera.position[1] - (player.eyeHeight ?? 1.7);
+            const monsterTopY = this.monster.position[1] + (this.monster.height ?? 2.85);
+            const withinVerticalReach = playerFeetY <= monsterTopY + 0.5;
+
             const playerRadius = player.radius ?? 0.4;
             const monsterRadius = this.monster.radius ?? 0.5;
             const contactDistance = playerRadius + monsterRadius + 0.35; // ~1.25m
             const attackDistance = Math.max(contactDistance, this.monster.stopDistance ?? 1.5);
 
-            const isColliding = (player.collider && this.monster.collider && player.collider.intersects(this.monster.collider)) ||
-                                (distToMonster <= attackDistance);
+            const isColliding = withinVerticalReach && (
+                (player.collider && this.monster.collider && player.collider.intersects(this.monster.collider)) ||
+                (distToMonster <= attackDistance)
+            );
 
             if (isColliding) {
                 this.monster.state = "ATTACKING";
