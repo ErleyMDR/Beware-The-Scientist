@@ -4,7 +4,9 @@
 
 class Game {
     constructor(canvas, textures, models, config = new GameConfig()) {
-        this.state = "PLAYING";
+        const hasTitleScreen = Boolean(typeof document !== "undefined" && document.getElementById("title-screen"));
+        this.state = hasTitleScreen ? "TITLE" : "PLAYING";
+        this.hudVisible = true;
         this.gameOverDisplayed = false;
         this.gameWinDisplayed = false;
         this.canvas = canvas;
@@ -33,6 +35,13 @@ class Game {
 
         this.lastTime = 0;
         this._setupEvents();
+
+        if (typeof window !== "undefined") {
+            window.__activeGame = this;
+            if (window.__startGameRequested && this.state === "TITLE") {
+                this.startGameplay();
+            }
+        }
     }
 
     /**
@@ -211,9 +220,12 @@ class Game {
             this.canvas.height = window.innerHeight;
         });
 
-        // Tecla F para ligar/desligar lanterna (fonte de luz móvel)
+        // Controles de teclado globais durante a partida
         window.addEventListener("keydown", (e) => {
-            if (e.key.toLowerCase() === 'f') {
+            const key = e.key.toLowerCase();
+
+            // Tecla F para ligar/desligar lanterna (fonte de luz móvel)
+            if (this.state === "PLAYING" && key === 'f') {
                 this.player.toggleFlashlight();
                 const hudFlashlight = document.getElementById("hud-flashlight");
                 if (hudFlashlight) {
@@ -222,11 +234,71 @@ class Game {
                 }
             }
 
+            // Tecla H para desabilitar/alternar a presença do HUD sobre a tela
+            if (this.state === "PLAYING" && key === 'h') {
+                this.toggleHUD();
+            }
+
             // Tecla R para reiniciar se estiver em Game Over ou Vitória
-            if ((this.state === "GAME_OVER" || this.state === "GAME_WON") && e.key.toLowerCase() === 'r') {
+            if ((this.state === "GAME_OVER" || this.state === "GAME_WON") && key === 'r') {
                 location.reload();
             }
         });
+    }
+
+    /**
+     * Inicia o jogo a partir da tela de título, exibindo o canvas e liberando o loop de gameplay.
+     */
+    startGameplay() {
+        if (this.state !== "TITLE") return;
+
+        const titleScreen = document.getElementById("title-screen");
+        if (titleScreen) {
+            titleScreen.hidden = true;
+            titleScreen.style.display = "none";
+        }
+
+        const canvasContainer = document.getElementById("canvas-container");
+        if (canvasContainer) {
+            if (typeof canvasContainer.removeAttribute === "function") {
+                canvasContainer.removeAttribute("hidden");
+            }
+            canvasContainer.hidden = false;
+            canvasContainer.style.display = "block";
+        }
+
+        this.canvas.width = window.innerWidth;
+        this.canvas.height = window.innerHeight;
+
+        if (this.camera) {
+            this.camera.keys = {};
+            this.camera.mouseDeltaX = 0;
+            this.camera.mouseDeltaY = 0;
+        }
+
+        this.lastTime = performance.now();
+        this.state = "PLAYING";
+
+        // Tenta travar o ponteiro automaticamente ao clicar em Iniciar Jogo
+        if (this.canvas && typeof this.canvas.requestPointerLock === "function") {
+            try {
+                const promise = this.canvas.requestPointerLock();
+                if (promise && typeof promise.catch === "function") {
+                    promise.catch(() => {});
+                }
+            } catch (_) {}
+        }
+    }
+
+    /**
+     * Desabilita ou reexibe o elemento HUD sobre a tela.
+     */
+    toggleHUD() {
+        this.hudVisible = !this.hudVisible;
+        const hud = document.getElementById("hud");
+        if (hud) {
+            hud.style.display = this.hudVisible ? "block" : "none";
+        }
     }
 
     start() {
@@ -237,6 +309,11 @@ class Game {
     _loop(currentTime) {
         const deltaTime = Math.min((currentTime - this.lastTime) / 1000.0, 0.1);
         this.lastTime = currentTime;
+
+        if (this.state === "TITLE") {
+            requestAnimationFrame((time) => this._loop(time));
+            return;
+        }
 
         // Se o player foi abatido, transiciona para GAME_OVER
         if (!this.player.alive && this.state !== "GAME_OVER" && this.state !== "GAME_WON") {
@@ -298,7 +375,7 @@ class Game {
                 this.renderGameOver();
                 break;
             case "GAME_WON":
-                this.renderWinGame();
+                this.renderWinScreen();
                 break;
             case "PLAYING":
             default:
@@ -318,7 +395,7 @@ class Game {
         }
     }
 
-    renderWinGame() {
+    renderWinScreen() {
         if (!this.gameWinDisplayed) {
             this.gameWinDisplayed = true;
 
@@ -344,6 +421,7 @@ class Game {
                 victoryScreen.style.visibility = "visible";
                 void victoryScreen.offsetWidth; // Força reflow para transição suave de opacidade
                 victoryScreen.style.opacity = "1";
+
                 // Chamada do jingle de vitória e validação para não tocar repetidamente
                 if (!this.jinglePlayed && this.winJingle) {
                     this.winJingle.play().then(r => r);

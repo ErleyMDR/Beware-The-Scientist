@@ -4,407 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>3D Horror Maze - Slender / Weeping Angel</title>
-    <style>
-        * {
-            margin: 0;
-            padding: 0;
-            box-sizing: border-box;
-            user-select: none;
-        }
-
-        body, html {
-            width: 100%;
-            height: 100%;
-            overflow: hidden;
-            background-color: #050508;
-            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-            color: #eee;
-        }
-
-        #canvas-container {
-            position: relative;
-            width: 100vw;
-            height: 100vh;
-        }
-
-        canvas {
-            width: 100%;
-            height: 100%;
-            display: block;
-            cursor: crosshair;
-        }
-
-        /* Retículo / Crosshair no centro */
-        #crosshair {
-            position: absolute;
-            top: 50%;
-            left: 50%;
-            transform: translate(-50%, -50%);
-            width: 8px;
-            height: 8px;
-            background: rgba(255, 255, 255, 0.6);
-            border-radius: 50%;
-            pointer-events: none;
-            box-shadow: 0 0 4px rgba(0, 0, 0, 0.8);
-        }
-
-        /* Overlay de Instruções */
-        #hud {
-            position: absolute;
-            top: 16px;
-            left: 20px;
-            background: rgba(10, 10, 15, 0.75);
-            padding: 14px 18px;
-            border-radius: 8px;
-            border-left: 3px solid #e53935;
-            font-size: 14px;
-            line-height: 1.6;
-            pointer-events: none;
-            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
-            z-index: 10;
-        }
-
-        #hud h1 {
-            font-size: 16px;
-            font-weight: 600;
-            color: #ff5252;
-            margin-bottom: 6px;
-            letter-spacing: 0.5px;
-        }
-
-        #hud .key {
-            display: inline-block;
-            background: #222;
-            border: 1px solid #444;
-            border-radius: 4px;
-            padding: 1px 6px;
-            font-size: 12px;
-            color: #ffeb3b;
-            font-family: monospace;
-        }
-
-        #click-prompt {
-            position: absolute;
-            bottom: 24px;
-            left: 50%;
-            transform: translateX(-50%);
-            background: rgba(0, 0, 0, 0.8);
-            border: 1px solid rgba(255, 255, 255, 0.2);
-            color: #fff;
-            padding: 10px 24px;
-            border-radius: 20px;
-            font-size: 14px;
-            letter-spacing: 0.5px;
-            pointer-events: none;
-            animation: pulse 2s infinite ease-in-out;
-            transition: opacity 0.3s;
-            z-index: 15;
-        }
-
-        @keyframes pulse {
-            0%, 100% { opacity: 0.6; }
-            50% { opacity: 1.0; }
-        }
-
-        /* Tela de Game Over */
-        #game-over-screen {
-            position: absolute;
-            top: 0;
-            left: 0;
-            width: 100%;
-            height: 100%;
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            pointer-events: none;
-            z-index: 1000;
-            opacity: 0;
-            visibility: hidden;
-            transition: opacity 1.2s ease-in-out, visibility 1.2s ease-in-out;
-        }
-
-        #game-over-screen.game-over-visible {
-            opacity: 1;
-            visibility: visible;
-            pointer-events: auto;
-        }
-
-        .game-over-hidden {
-            display: none !important;
-        }
-
-        /* Escurecimento suave das bordas (Vignette) */
-        .game-over-vignette {
-            position: absolute;
-            top: 0;
-            left: 0;
-            width: 100%;
-            height: 100%;
-            background: radial-gradient(ellipse at center, rgba(0, 0, 0, 0.1) 15%, rgba(0, 0, 0, 0.65) 60%, rgba(0, 0, 0, 0.98) 100%);
-            pointer-events: none;
-        }
-
-        .game-over-content {
-            position: relative;
-            z-index: 101;
-            text-align: center;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            animation: gameOverPulse 3s infinite ease-in-out;
-        }
-
-        .game-over-title {
-            font-size: 5rem;
-            font-weight: 900;
-            color: #d32f2f;
-            text-transform: uppercase;
-            letter-spacing: 8px;
-            margin-bottom: 16px;
-            font-family: 'Cinzel', 'Georgia', serif;
-            text-shadow: 0 0 25px rgba(255, 0, 0, 0.8), 0 0 50px rgba(180, 0, 0, 0.5), 2px 2px 10px #000;
-        }
-
-        .game-over-subtitle {
-            font-size: 1.15rem;
-            color: #aaa;
-            letter-spacing: 2px;
-            margin-bottom: 24px;
-            text-shadow: 0 0 8px #000;
-        }
-
-        .game-over-btn {
-            background: rgba(30, 10, 10, 0.85);
-            border: 2px solid #d32f2f;
-            color: #eee;
-            padding: 12px 32px;
-            font-size: 1rem;
-            font-weight: bold;
-            letter-spacing: 2px;
-            text-transform: uppercase;
-            border-radius: 6px;
-            cursor: pointer;
-            transition: all 0.25s ease;
-            box-shadow: 0 0 15px rgba(211, 47, 47, 0.4);
-        }
-
-        .game-over-btn:hover {
-            background: #d32f2f;
-            color: #fff;
-            box-shadow: 0 0 25px rgba(255, 0, 0, 0.8);
-            transform: scale(1.05);
-        }
-
-        @keyframes gameOverPulse {
-            0%, 100% { transform: scale(1); }
-            50% { transform: scale(1.02); }
-        }
-
-        /* Tela de Vitória com Escurecimento Gradual até o Preto Total */
-        #victory-screen {
-            position: absolute;
-            top: 0;
-            left: 0;
-            width: 100%;
-            height: 100%;
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            pointer-events: none;
-            z-index: 1000;
-            opacity: 0;
-            visibility: hidden;
-            overflow: hidden;
-            background-color: rgba(0, 0, 0, 0);
-            transition: background-color 3.0s ease-in-out, opacity 0.3s ease-in-out, visibility 0.3s ease-in-out;
-        }
-
-        #victory-screen.victory-visible {
-            opacity: 1;
-            visibility: visible;
-            background-color: rgba(0, 0, 0, 1);
-            pointer-events: auto;
-        }
-
-        .victory-hidden {
-            display: none !important;
-        }
-
-        .victory-content {
-            position: relative;
-            z-index: 1002;
-            text-align: center;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            opacity: 0;
-            transition: opacity 1.8s ease-in-out 0.6s;
-            animation: victoryPulse 3s infinite ease-in-out;
-            padding: 24px;
-        }
-
-        #victory-screen.victory-visible .victory-content {
-            opacity: 1;
-        }
-
-        .victory-title {
-            font-size: 5rem;
-            font-weight: 900;
-            color: #4caf50;
-            text-transform: uppercase;
-            letter-spacing: 8px;
-            margin-bottom: 20px;
-            font-family: 'Cinzel', 'Georgia', serif;
-            text-shadow: 0 0 25px rgba(76, 175, 80, 0.85), 0 0 50px rgba(46, 125, 50, 0.6), 2px 2px 10px #000;
-        }
-
-        .victory-subtitle {
-            font-size: 1.25rem;
-            font-weight: 600;
-            color: #a5d6a7;
-            letter-spacing: 3px;
-            text-transform: uppercase;
-            margin-bottom: 24px;
-            text-shadow: 0 0 15px rgba(76, 175, 80, 0.5), 0 0 6px #000;
-            font-family: 'Cinzel', 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-            max-width: 800px;
-            line-height: 1.6;
-        }
-
-        .victory-hint {
-            font-size: 1rem;
-            color: #81c784;
-            letter-spacing: 2px;
-            margin-bottom: 24px;
-            text-shadow: 0 0 6px #000;
-        }
-
-        .victory-actions {
-            display: flex;
-            gap: 16px;
-            flex-wrap: wrap;
-            justify-content: center;
-            align-items: center;
-        }
-
-        .victory-btn {
-            background: rgba(10, 35, 15, 0.85);
-            border: 2px solid #4caf50;
-            color: #e8f5e9;
-            padding: 12px 32px;
-            font-size: 1rem;
-            font-weight: bold;
-            letter-spacing: 2px;
-            text-transform: uppercase;
-            border-radius: 6px;
-            cursor: pointer;
-            transition: all 0.25s ease;
-            box-shadow: 0 0 15px rgba(76, 175, 80, 0.4);
-        }
-
-        .victory-btn:hover {
-            background: #2e7d32;
-            color: #fff;
-            box-shadow: 0 0 25px rgba(76, 175, 80, 0.9);
-            transform: scale(1.05);
-        }
-
-        @keyframes victoryPulse {
-            0%, 100% { transform: scale(1); }
-            50% { transform: scale(1.02); }
-        }
-
-        /* ANIMAÇÃO DO CONFETTI (dois cantos inferiores simultaneamente) */
-        .cn-fire {
-            position: absolute;
-            opacity: 0;
-            pointer-events: none;
-            width: 0;
-            height: 0;
-        }
-
-        .cannon-stage {
-            position: absolute;
-            inset: 0;
-            pointer-events: none;
-            overflow: hidden;
-            z-index: 1001;
-        }
-
-        /* Canto inferior esquerdo, disparando para a direita */
-        .cannon-left {
-            --cn-x: 16px;
-            --cn-dir: 1;
-        }
-
-        /* Canto inferior direito, disparando para a esquerda */
-        .cannon-right {
-            --cn-x: calc(100% - 16px);
-            --cn-dir: -1;
-        }
-
-        .cannon-piece {
-            position: absolute;
-            left: var(--cn-x);
-            bottom: 16px;
-            width: 10px;
-            height: 18px;
-            border-radius: 2px;
-            opacity: 0;
-            animation: confetti-cannon 2.0s linear 1 forwards;
-            animation-name: none;
-        }
-
-        /* Dois labels no mesmo lugar, alternando entre os dois radios para re-disparar */
-        .cn-btn-b { display: none; }
-        .cn-fire-a:checked ~ .victory-content .cn-btn-a { display: none; }
-        .cn-fire-a:checked ~ .victory-content .cn-btn-b { display: inline-block; }
-
-        .cn-fire-a:checked ~ .cannon-stage .cannon-piece {
-            animation-name: confetti-cannon;
-        }
-
-        .cn-fire-b:checked ~ .cannon-stage .cannon-piece {
-            animation-name: confetti-cannon-again;
-        }
-
-        @keyframes confetti-cannon {
-            0%   { transform: translate(calc(var(--dx) * 0 * var(--cn-dir)), calc(var(--peak) * 0)) rotate(0deg) scale(.35); opacity: 0; }
-            8%   { transform: translate(calc(var(--dx) * .12 * var(--cn-dir)), calc(var(--peak) * -.42)) rotate(60deg) scale(1); opacity: 1; }
-            45%  { transform: translate(calc(var(--dx) * .55 * var(--cn-dir)), calc(var(--peak) * -1)) rotate(300deg) scale(1); }
-            65%  { transform: translate(calc(var(--dx) * .75 * var(--cn-dir)), calc(var(--peak) * -.82)) rotate(420deg) scale(1); opacity: 1; }
-            100% { transform: translate(calc(var(--dx) * 1 * var(--cn-dir)), calc(var(--peak) * .25)) rotate(620deg) scale(1); opacity: 0; }
-        }
-
-        @keyframes confetti-cannon-again {
-            0%   { transform: translate(calc(var(--dx) * 0 * var(--cn-dir)), calc(var(--peak) * 0)) rotate(0deg) scale(.35); opacity: 0; }
-            8%   { transform: translate(calc(var(--dx) * .12 * var(--cn-dir)), calc(var(--peak) * -.42)) rotate(60deg) scale(1); opacity: 1; }
-            45%  { transform: translate(calc(var(--dx) * .55 * var(--cn-dir)), calc(var(--peak) * -1)) rotate(300deg) scale(1); }
-            65%  { transform: translate(calc(var(--dx) * .75 * var(--cn-dir)), calc(var(--peak) * -.82)) rotate(420deg) scale(1); opacity: 1; }
-            100% { transform: translate(calc(var(--dx) * 1 * var(--cn-dir)), calc(var(--peak) * .25)) rotate(620deg) scale(1); opacity: 0; }
-        }
-
-        /* 18 peças por canhão, espalhando do tiro mais raso ao mais alto */
-        .cannon-piece:nth-child(1)  { --dx: 54vw; --peak: 32vh; background: #c084fc; width: 12px; height: 8px; }
-        .cannon-piece:nth-child(2)  { --dx: 48vw; --peak: 42vh; background: #ffd444; width: 9px;  height: 16px; }
-        .cannon-piece:nth-child(3)  { --dx: 42vw; --peak: 54vh; background: #4caf50; width: 11px; height: 14px; animation-delay: 0.03s; }
-        .cannon-piece:nth-child(4)  { --dx: 36vw; --peak: 65vh; background: #38bdf8; width: 8px;  height: 18px; animation-delay: 0.05s; }
-        .cannon-piece:nth-child(5)  { --dx: 30vw; --peak: 76vh; background: #fb7185; width: 12px; height: 12px; border-radius: 50%; animation-delay: 0.02s; }
-        .cannon-piece:nth-child(6)  { --dx: 24vw; --peak: 84vh; background: #69f0ae; width: 10px; height: 16px; animation-delay: 0.07s; }
-        .cannon-piece:nth-child(7)  { --dx: 50vw; --peak: 38vh; background: #f472b6; width: 14px; height: 9px; animation-delay: 0.04s; }
-        .cannon-piece:nth-child(8)  { --dx: 45vw; --peak: 50vh; background: #facc15; width: 9px;  height: 15px; animation-delay: 0.08s; }
-        .cannon-piece:nth-child(9)  { --dx: 38vw; --peak: 60vh; background: #34d399; width: 11px; height: 17px; animation-delay: 0.01s; }
-        .cannon-piece:nth-child(10) { --dx: 32vw; --peak: 71vh; background: #a78bfa; width: 8px;  height: 14px; animation-delay: 0.09s; }
-        .cannon-piece:nth-child(11) { --dx: 27vw; --peak: 79vh; background: #fb923c; width: 12px; height: 10px; animation-delay: 0.06s; }
-        .cannon-piece:nth-child(12) { --dx: 20vw; --peak: 86vh; background: #22d3ee; width: 10px; height: 16px; animation-delay: 0.10s; }
-        .cannon-piece:nth-child(13) { --dx: 52vw; --peak: 45vh; background: #81c784; width: 11px; height: 11px; border-radius: 50%; animation-delay: 0.11s; }
-        .cannon-piece:nth-child(14) { --dx: 40vw; --peak: 57vh; background: #f87171; width: 9px;  height: 18px; animation-delay: 0.03s; }
-        .cannon-piece:nth-child(15) { --dx: 34vw; --peak: 68vh; background: #fde047; width: 13px; height: 8px; animation-delay: 0.07s; }
-        .cannon-piece:nth-child(16) { --dx: 28vw; --peak: 74vh; background: #4ade80; width: 10px; height: 15px; animation-delay: 0.05s; }
-        .cannon-piece:nth-child(17) { --dx: 22vw; --peak: 82vh; background: #e879f9; width: 8px;  height: 16px; animation-delay: 0.12s; }
-        .cannon-piece:nth-child(18) { --dx: 16vw; --peak: 88vh; background: #a5d6a7; width: 11px; height: 13px; animation-delay: 0.04s; }
-
-    </style>
+    <link rel="stylesheet" href="styles.css" />
 
     <!-- Bibliotecas de Álgebra Linear e Módulos do Jogo -->
     <script src="src/util/math.js"></script>
@@ -435,7 +35,43 @@
 </head>
 
 <body onload="init()">
-    <div id="canvas-container">
+    <div id="title-screen">
+        <div class="title-container">
+            <h1 class="title-logo">3D HORROR MAZE</h1>
+            <p class="title-subtitle">Slender / Weeping Angel</p>
+
+            <div id="title-menu" class="title-menu">
+                <button id="btn-start-game" class="title-btn" type="button">Iniciar Jogo</button>
+                <button id="btn-controls" class="title-btn" type="button">Controles</button>
+                <button id="btn-lore" class="title-btn" type="button">Lore</button>
+            </div>
+
+            <!-- Painel de Controles idêntico ao HUD -->
+            <div id="title-controls-panel" class="title-subpanel" hidden>
+                <div class="hud-panel">
+                    <h1>CONTROLES:</h1>
+                    <div>Mover: <span class="key">W</span> <span class="key">A</span> <span class="key">S</span> <span class="key">D</span> para andar</div>
+                    <div>Visão: <span class="key">Mouse</span> (Clique na tela para travar o cursor)</div>
+                    <div>Lanterna: <span class="key">F</span> (<span style="color: #4caf50; font-weight: bold;">LIGADA</span> / <span style="color: #f44336; font-weight: bold;">DESLIGADA</span>)</div>
+                    <div>HUD: <span class="key">H</span> para ocultar/exibir</div>
+                </div>
+                <button id="btn-controls-back" class="title-btn title-btn-back" type="button">Voltar</button>
+            </div>
+
+            <!-- Painel de Lore com texto placeholder -->
+            <div id="title-lore-panel" class="title-subpanel" hidden>
+                <div class="lore-box">
+                    <h2>Lore</h2>
+                    <p class="lore-text">
+                        LOREM IPSUM DOLOR SIT AMET, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat. Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia deserunt mollit anim id est laborum.
+                    </p>
+                </div>
+                <button id="btn-lore-back" class="title-btn title-btn-back" type="button">Voltar</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="canvas-container" hidden="hidden">
         <canvas id="glcanvas1"></canvas>
         <div id="crosshair"></div>
 
@@ -444,6 +80,7 @@
             <div>Controles: <span class="key">W</span> <span class="key">A</span> <span class="key">S</span> <span class="key">D</span> para andar</div>
             <div>Visão: <span class="key">Mouse</span> (Clique na tela para travar o cursor)</div>
             <div>Lanterna: <span class="key">F</span> (<span id="hud-flashlight" style="color: #4caf50; font-weight: bold;">LIGADA</span>)</div>
+            <div>HUD: <span class="key">H</span> para ocultar/exibir</div>
         </div>
 
         <div id="click-prompt">Clique na tela para travar a câmera e explorar</div>
@@ -522,6 +159,55 @@
     </div>
 
     <script>
+        // Navegação imediata da tela de título (Controles / Lore / Voltar)
+        (function setupTitleScreenUI() {
+            const titleMenu = document.getElementById('title-menu');
+            const controlsPanel = document.getElementById('title-controls-panel');
+            const lorePanel = document.getElementById('title-lore-panel');
+
+            const btnStart = document.getElementById('btn-start-game');
+            const btnControls = document.getElementById('btn-controls');
+            const btnLore = document.getElementById('btn-lore');
+            const btnControlsBack = document.getElementById('btn-controls-back');
+            const btnLoreBack = document.getElementById('btn-lore-back');
+
+            const showMenu = () => {
+                if (titleMenu) titleMenu.hidden = false;
+                if (controlsPanel) controlsPanel.hidden = true;
+                if (lorePanel) lorePanel.hidden = true;
+            };
+
+            if (btnControls) {
+                btnControls.addEventListener('click', () => {
+                    if (titleMenu) titleMenu.hidden = true;
+                    if (lorePanel) lorePanel.hidden = true;
+                    if (controlsPanel) controlsPanel.hidden = false;
+                });
+            }
+
+            if (btnLore) {
+                btnLore.addEventListener('click', () => {
+                    if (titleMenu) titleMenu.hidden = true;
+                    if (controlsPanel) controlsPanel.hidden = true;
+                    if (lorePanel) lorePanel.hidden = false;
+                });
+            }
+
+            if (btnControlsBack) btnControlsBack.addEventListener('click', showMenu);
+            if (btnLoreBack) btnLoreBack.addEventListener('click', showMenu);
+
+            if (btnStart) {
+                btnStart.addEventListener('click', () => {
+                    window.__startGameRequested = true;
+                    if (window.__activeGame && typeof window.__activeGame.startGameplay === 'function') {
+                        window.__activeGame.startGameplay();
+                    } else {
+                        btnStart.textContent = 'Carregando...';
+                    }
+                });
+            }
+        })();
+
         // Ocultar prompt de clique quando o mouse estiver travado
         document.addEventListener('pointerlockchange', () => {
             const prompt = document.getElementById('click-prompt');
