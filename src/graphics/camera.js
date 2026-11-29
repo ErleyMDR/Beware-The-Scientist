@@ -37,8 +37,10 @@ class FPSCamera {
         // Matriz de visualização
         this.viewMatrix = Mat4.create();
 
-        // Estado do teclado
+        // Estado do teclado e modo voo (Debug)
         this.keys = {};
+        this.flyEnabled = false;
+        this.flySpeedMultiplier = 2.0;
 
         // Estado do Pointer Lock
         this.isLocked = false;
@@ -50,11 +52,23 @@ class FPSCamera {
     _setupListeners() {
         // Captura de teclado
         window.addEventListener('keydown', (e) => {
-            this.keys[e.key.toLowerCase()] = true;
+            const k = e.key.toLowerCase();
+            this.keys[k] = true;
+            if (e.code === 'Space') {
+                this.keys[' '] = true;
+            }
         });
 
         window.addEventListener('keyup', (e) => {
-            this.keys[e.key.toLowerCase()] = false;
+            const k = e.key.toLowerCase();
+            this.keys[k] = false;
+            if (e.code === 'Space') {
+                this.keys[' '] = false;
+            }
+        });
+
+        window.addEventListener('blur', () => {
+            this.keys = {};
         });
 
         // Clique no canvas para travar o cursor do mouse (Pointer Lock)
@@ -142,13 +156,16 @@ class FPSCamera {
             velocity[0] /= len;
             velocity[2] /= len;
 
-            const speed = this.keys['shift']
+            let speed = this.keys['shift']
                 ? this.sprintSpeed
                 : this.moveSpeed;
+            if (this.flyEnabled) {
+                speed *= this.flySpeedMultiplier;
+            }
             const dist = speed * deltaTime;
             const movement = [velocity[0] * dist, 0, velocity[2] * dist];
 
-            if (collisionManager && playerCollider) {
+            if (!this.flyEnabled && collisionManager && playerCollider) {
                 const resolved = collisionManager.resolveMovement(
                     playerCollider,
                     this.position,
@@ -162,6 +179,17 @@ class FPSCamera {
             } else {
                 this.position[0] += movement[0];
                 this.position[2] += movement[2];
+            }
+        }
+
+        // Movimentação vertical no modo voo (Debug): Spacebar sobe em Y, Ctrl desce em Y
+        if (this.flyEnabled) {
+            const verticalSpeed = (this.keys['shift'] ? this.sprintSpeed : this.moveSpeed) * this.flySpeedMultiplier;
+            if (this.keys[' '] || this.keys['space']) {
+                this.position[1] += verticalSpeed * deltaTime;
+            }
+            if (this.keys['control'] && !this.keys['shift'] && !this.keys['k'] && !this.keys['x']) {
+                this.position[1] = Math.max(eyeHeight, this.position[1] - verticalSpeed * deltaTime);
             }
         }
 

@@ -7,6 +7,11 @@ class Game {
         const hasTitleScreen = Boolean(typeof document !== "undefined" && document.getElementById("title-screen"));
         this.state = hasTitleScreen ? "TITLE" : "PLAYING";
         this.hudVisible = true;
+        this.debugMode = false;
+        this.monsterChaseEnabled = true;
+        this._fpsFrameCount = 0;
+        this._fpsElapsedMs = 0;
+        this._currentFPS = 0;
         this.gameOverDisplayed = false;
         this.gameWinDisplayed = false;
         this.canvas = canvas;
@@ -35,6 +40,7 @@ class Game {
 
         this.lastTime = 0;
         this._setupEvents();
+        this.updateSlidesHUD();
 
         if (typeof window !== "undefined") {
             window.__activeGame = this;
@@ -74,26 +80,37 @@ class Game {
         const configuredRadius = objectivesConfig.spawnRadius ?? template.spawnRadius ?? maxFloorRadius;
         const spawnRadius = Math.max(1.0, Math.min(configuredRadius, maxFloorRadius));
 
-        // Obstáculos para evitar que coletáveis nasçam dentro de objetos sólidos
-        const obstacles = [];
+        // Obstáculos retangulares (AABB no plano XZ) para evitar spawn dentro de paredes, pilares ou cubo
+        const obstacleBoxes = [];
+        const pad = triggerRadius + 1.0;
+
         if (environmentConfig.centerCube) {
             const c = environmentConfig.centerCube;
-            const halfW = (c.dimensions?.[0] ?? 1.5) / 2;
-            const halfD = (c.dimensions?.[2] ?? 1.5) / 2;
-            obstacles.push({
+            obstacleBoxes.push({
                 x: c.initialPosition?.[0] ?? 0,
                 z: c.initialPosition?.[2] ?? 0,
-                radius: Math.hypot(halfW, halfD) + triggerRadius + 1.0
+                halfW: (c.dimensions?.[0] ?? 1.5) / 2 + pad,
+                halfD: (c.dimensions?.[2] ?? 1.5) / 2 + pad
             });
         }
         if (Array.isArray(environmentConfig.pillars)) {
             for (const p of environmentConfig.pillars) {
-                const halfW = (p.dimensions?.[0] ?? 1) / 2;
-                const halfD = (p.dimensions?.[2] ?? 1) / 2;
-                obstacles.push({
+                obstacleBoxes.push({
                     x: p.position?.[0] ?? 0,
                     z: p.position?.[2] ?? 0,
-                    radius: Math.hypot(halfW, halfD) + triggerRadius + 1.0
+                    halfW: (p.dimensions?.[0] ?? 1) / 2 + pad,
+                    halfD: (p.dimensions?.[2] ?? 1) / 2 + pad
+                });
+            }
+        }
+        if (environmentConfig.maze && typeof World !== "undefined" && typeof World.buildMazeWalls === "function") {
+            const mazeWalls = World.buildMazeWalls(environmentConfig.maze);
+            for (const w of mazeWalls) {
+                obstacleBoxes.push({
+                    x: w.position[0],
+                    z: w.position[2],
+                    halfW: w.dimensions[0] / 2 + pad,
+                    halfD: w.dimensions[2] / 2 + pad
                 });
             }
         }
@@ -103,13 +120,20 @@ class Game {
         const minCollectibleSpacing = Math.min(12.0, spawnRadius * 0.25);
         const baseY = template.initialPosition?.[1] ?? 1.5;
 
-        const isPositionValid = (x, z, placed) => {
+        const isPositionFree = (x, z) => {
             if (Math.hypot(x - playerPos[0], z - playerPos[2]) < 4.0) return false;
             if (Math.hypot(x - monsterPos[0], z - monsterPos[2]) < 3.0) return false;
 
-            for (const obs of obstacles) {
-                if (Math.hypot(x - obs.x, z - obs.z) < obs.radius) return false;
+            for (const box of obstacleBoxes) {
+                if (Math.abs(x - box.x) < box.halfW && Math.abs(z - box.z) < box.halfD) {
+                    return false;
+                }
             }
+            return true;
+        };
+
+        const isPositionValid = (x, z, placed) => {
+            if (!isPositionFree(x, z)) return false;
 
             for (const item of placed) {
                 if (Math.hypot(x - item.initialPosition[0], z - item.initialPosition[2]) < minCollectibleSpacing) {
@@ -121,12 +145,13 @@ class Game {
         };
 
         const generated = [];
-        const maxAttempts = 100;
+        const maxAttempts = 300;
 
         for (let i = 0; i < requiredCount; i++) {
             const baseTemplate = objectivesConfig.collectibles?.[i] ?? template;
             let chosenX = 0;
             let chosenZ = 0;
+            let found = false;
 
             for (let attempt = 0; attempt < maxAttempts; attempt++) {
                 // Amostragem uniforme dentro do círculo de raio spawnRadius com origem em [0, 0, 0]
@@ -134,11 +159,22 @@ class Game {
                 const r = Math.sqrt(Math.random()) * spawnRadius;
                 const x = Math.cos(angle) * r;
                 const z = Math.sin(angle) * r;
-                chosenX = x;
-                chosenZ = z;
                 if (isPositionValid(x, z, generated)) {
+                    chosenX = x;
+                    chosenZ = z;
+                    found = true;
                     break;
                 }
+                if (isPositionFree(x, z)) {
+                    chosenX = x;
+                    chosenZ = z;
+                }
+            }
+
+            // Fallback seguro caso a grade esteja muito densa
+            if (!found && !isPositionFree(chosenX, chosenZ)) {
+                chosenX = 0;
+                chosenZ = 0;
             }
 
             generated.push({
@@ -222,10 +258,28 @@ class Game {
 
         // Controles de teclado globais durante a partida
         window.addEventListener("keydown", (e) => {
-            const key = e.key.toLowerCase();
+            const key = e.key ? e.key.toLowerCase() : "";
+
+            // Ctrl + Shift + X: Ativa/desativa o Modo Debug
+            if (e.ctrlKey && e.shiftKey && key === 'x') {
+                if (typeof e.preventDefault === "function") e.preventDefault();
+                if (this.state === "PLAYING") {
+                    this.toggleDebugMode();
+                }
+                return;
+            }
+
+            // Ctrl + K (somente com Modo Debug ativo): Ativa/desativa perseguição do monstro
+            if (this.debugMode && e.ctrlKey && key === 'k') {
+                if (typeof e.preventDefault === "function") e.preventDefault();
+                if (this.state === "PLAYING") {
+                    this.toggleMonsterChase();
+                }
+                return;
+            }
 
             // Tecla F para ligar/desligar lanterna (fonte de luz móvel)
-            if (this.state === "PLAYING" && key === 'f') {
+            if (this.state === "PLAYING" && !e.ctrlKey && key === 'f') {
                 this.player.toggleFlashlight();
                 const hudFlashlight = document.getElementById("hud-flashlight");
                 if (hudFlashlight) {
@@ -235,7 +289,7 @@ class Game {
             }
 
             // Tecla H para desabilitar/alternar a presença do HUD sobre a tela
-            if (this.state === "PLAYING" && key === 'h') {
+            if (this.state === "PLAYING" && !e.ctrlKey && key === 'h') {
                 this.toggleHUD();
             }
 
@@ -278,6 +332,7 @@ class Game {
 
         this.lastTime = performance.now();
         this.state = "PLAYING";
+        this.updateSlidesHUD();
 
         // Tenta travar o ponteiro automaticamente ao clicar em Iniciar Jogo
         if (this.canvas && typeof this.canvas.requestPointerLock === "function") {
@@ -291,13 +346,77 @@ class Game {
     }
 
     /**
-     * Desabilita ou reexibe o elemento HUD sobre a tela.
+     * Ativa ou desativa o Modo Debug (FPS, voo livre com Space/Ctrl e Ctrl+K para perseguição).
+     */
+    toggleDebugMode() {
+        this.debugMode = !this.debugMode;
+
+        if (this.camera) {
+            this.camera.flyEnabled = this.debugMode;
+            if (!this.debugMode) {
+                // Retorna o jogador à altura normal do chão ao sair do modo debug
+                this.camera.position[1] = this.player ? this.player.eyeHeight : 1.7;
+                if (this.player) this.player.syncCollider();
+            }
+        }
+
+        if (!this.debugMode) {
+            // Restaura perseguição normal ao sair do modo debug
+            this.monsterChaseEnabled = true;
+            if (this.world && this.world.monsterAI) {
+                this.world.monsterAI.chaseEnabled = true;
+            }
+        }
+
+        this._fpsFrameCount = 0;
+        this._fpsElapsedMs = 0;
+
+        const fpsEl = document.getElementById("debug-fps");
+        if (fpsEl) {
+            fpsEl.style.display = this.debugMode ? "block" : "none";
+            if (this.debugMode) {
+                fpsEl.textContent = `FPS: ${this._currentFPS}`;
+            }
+        }
+
+        console.info(`[DEBUG] Modo Debug ${this.debugMode ? "ATIVADO" : "DESATIVADO"}`);
+    }
+
+    /**
+     * Ativa ou desativa a perseguição do monstro (Ctrl+K no Modo Debug).
+     */
+    toggleMonsterChase() {
+        if (!this.debugMode) return;
+        this.monsterChaseEnabled = !this.monsterChaseEnabled;
+        if (this.world && this.world.monsterAI) {
+            this.world.monsterAI.chaseEnabled = this.monsterChaseEnabled;
+        }
+        console.info(`[DEBUG] Perseguição do monstro: ${this.monsterChaseEnabled ? "ATIVADA" : "DESATIVADA"}`);
+    }
+
+    /**
+     * Atualiza o contador de slides coletados no canto superior direito da HUD.
+     */
+    updateSlidesHUD() {
+        const slidesCountEl = document.getElementById("hud-slides-count");
+        if (slidesCountEl && this.player && this.world) {
+            slidesCountEl.textContent = `${this.player.collectedCount} / ${this.world.collectiblesCount}`;
+        }
+    }
+
+    /**
+     * Desabilita ou reexibe os elementos do HUD sobre a tela.
      */
     toggleHUD() {
         this.hudVisible = !this.hudVisible;
+        const displayValue = this.hudVisible ? "block" : "none";
         const hud = document.getElementById("hud");
         if (hud) {
-            hud.style.display = this.hudVisible ? "block" : "none";
+            hud.style.display = displayValue;
+        }
+        const slidesCounter = document.getElementById("slides-counter");
+        if (slidesCounter) {
+            slidesCounter.style.display = displayValue;
         }
     }
 
@@ -306,14 +425,32 @@ class Game {
         requestAnimationFrame((time) => this._loop(time));
     }
 
+    _updateFPS(rawDeltaMs) {
+        if (!this.debugMode) return;
+        this._fpsFrameCount++;
+        this._fpsElapsedMs += Math.max(0, rawDeltaMs);
+        if (this._fpsElapsedMs >= 250) {
+            this._currentFPS = Math.round((this._fpsFrameCount * 1000) / this._fpsElapsedMs);
+            this._fpsFrameCount = 0;
+            this._fpsElapsedMs = 0;
+            const fpsEl = document.getElementById("debug-fps");
+            if (fpsEl) {
+                fpsEl.textContent = `FPS: ${this._currentFPS}`;
+            }
+        }
+    }
+
     _loop(currentTime) {
-        const deltaTime = Math.min((currentTime - this.lastTime) / 1000.0, 0.1);
+        const rawDeltaMs = currentTime - this.lastTime;
+        const deltaTime = Math.min(rawDeltaMs / 1000.0, 0.1);
         this.lastTime = currentTime;
 
         if (this.state === "TITLE") {
             requestAnimationFrame((time) => this._loop(time));
             return;
         }
+
+        this._updateFPS(rawDeltaMs);
 
         // Se o player foi abatido, transiciona para GAME_OVER
         if (!this.player.alive && this.state !== "GAME_OVER" && this.state !== "GAME_WON") {
@@ -395,6 +532,14 @@ class Game {
         }
     }
 
+    _hideGameplayOverlays() {
+        const ids = ["hud", "slides-counter", "debug-fps", "crosshair", "click-prompt"];
+        for (const id of ids) {
+            const el = document.getElementById(id);
+            if (el) el.style.display = "none";
+        }
+    }
+
     renderWinScreen() {
         if (!this.gameWinDisplayed) {
             this.gameWinDisplayed = true;
@@ -404,13 +549,8 @@ class Game {
                 document.exitPointerLock();
             }
 
-            // Oculta HUD, retículo e prompt de clique
-            const hud = document.getElementById("hud");
-            if (hud) hud.style.display = "none";
-            const crosshair = document.getElementById("crosshair");
-            if (crosshair) crosshair.style.display = "none";
-            const clickPrompt = document.getElementById("click-prompt");
-            if (clickPrompt) clickPrompt.style.display = "none";
+            // Oculta HUD, contadores, retículo e prompt de clique
+            this._hideGameplayOverlays();
 
             // Exibe a tela de vitória que escurece gradualmente até o preto total
             const victoryScreen = document.getElementById("victory-screen");
@@ -453,13 +593,8 @@ class Game {
                 document.exitPointerLock();
             }
 
-            // Oculta HUD e retículo
-            const hud = document.getElementById("hud");
-            if (hud) hud.style.display = "none";
-            const crosshair = document.getElementById("crosshair");
-            if (crosshair) crosshair.style.display = "none";
-            const clickPrompt = document.getElementById("click-prompt");
-            if (clickPrompt) clickPrompt.style.display = "none";
+            // Oculta HUD, contadores e retículo
+            this._hideGameplayOverlays();
 
             // Exibe a tela de Game Over suavemente
             const gameOverScreen = document.getElementById("game-over-screen");
