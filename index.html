@@ -4,114 +4,28 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>3D Horror Maze - Slender / Weeping Angel</title>
-    <style>
-        * {
-            margin: 0;
-            padding: 0;
-            box-sizing: border-box;
-            user-select: none;
-        }
-
-        body, html {
-            width: 100%;
-            height: 100%;
-            overflow: hidden;
-            background-color: #050508;
-            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-            color: #eee;
-        }
-
-        #canvas-container {
-            position: relative;
-            width: 100vw;
-            height: 100vh;
-        }
-
-        canvas {
-            width: 100%;
-            height: 100%;
-            display: block;
-            cursor: crosshair;
-        }
-
-        /* Retículo / Crosshair no centro */
-        #crosshair {
-            position: absolute;
-            top: 50%;
-            left: 50%;
-            transform: translate(-50%, -50%);
-            width: 8px;
-            height: 8px;
-            background: rgba(255, 255, 255, 0.6);
-            border-radius: 50%;
-            pointer-events: none;
-            box-shadow: 0 0 4px rgba(0, 0, 0, 0.8);
-        }
-
-        /* Overlay de Instruções */
-        #hud {
-            position: absolute;
-            top: 16px;
-            left: 20px;
-            background: rgba(10, 10, 15, 0.75);
-            padding: 14px 18px;
-            border-radius: 8px;
-            border-left: 3px solid #e53935;
-            font-size: 14px;
-            line-height: 1.6;
-            pointer-events: none;
-            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
-        }
-
-        #hud h1 {
-            font-size: 16px;
-            font-weight: 600;
-            color: #ff5252;
-            margin-bottom: 6px;
-            letter-spacing: 0.5px;
-        }
-
-        #hud .key {
-            display: inline-block;
-            background: #222;
-            border: 1px solid #444;
-            border-radius: 4px;
-            padding: 1px 6px;
-            font-size: 12px;
-            color: #ffeb3b;
-            font-family: monospace;
-        }
-
-        #click-prompt {
-            position: absolute;
-            bottom: 24px;
-            left: 50%;
-            transform: translateX(-50%);
-            background: rgba(0, 0, 0, 0.8);
-            border: 1px solid rgba(255, 255, 255, 0.2);
-            color: #fff;
-            padding: 10px 24px;
-            border-radius: 20px;
-            font-size: 14px;
-            letter-spacing: 0.5px;
-            pointer-events: none;
-            animation: pulse 2s infinite ease-in-out;
-            transition: opacity 0.3s;
-        }
-
-        @keyframes pulse {
-            0%, 100% { opacity: 0.6; }
-            50% { opacity: 1.0; }
-        }
-    </style>
+    <link rel="stylesheet" href="styles.css" />
 
     <!-- Bibliotecas de Álgebra Linear e Módulos do Jogo -->
     <script src="src/util/math.js"></script>
     <script src="src/util/math-utils.js"></script>
+    <script src="src/config/GameConfig.js"></script>
+
+    <!-- Sistema de Física, Colisões e Raycasting -->
+    <script src="src/physics/CollisionTests.js"></script>
+    <script src="src/physics/Ray.js"></script>
+    <script src="src/physics/Collider.js"></script>
+    <script src="src/physics/AABBCollider.js"></script>
+    <script src="src/physics/SphereCollider.js"></script>
+    <script src="src/physics/CapsuleCollider.js"></script>
+    <script src="src/physics/CollisionManager.js"></script>
+
     <script src="src/graphics/animation.js"></script>
     <script src="src/graphics/camera.js"></script>
     <script src="src/game/entities.js"></script>
+    <script src="src/ai/MonsterAI.js"></script>
     <script src="src/game/geometry.js"></script>
+    <script src="src/game/world.js"></script>
     <script src="src/graphics/renderer.js"></script>
     <script src="src/util/objreader.js"></script>
     <script src="src/game/game.js"></script>
@@ -121,7 +35,43 @@
 </head>
 
 <body onload="init()">
-    <div id="canvas-container">
+    <div id="title-screen">
+        <div class="title-container">
+            <h1 class="title-logo">3D HORROR MAZE</h1>
+            <p class="title-subtitle">Slender / Weeping Angel</p>
+
+            <div id="title-menu" class="title-menu">
+                <button id="btn-start-game" class="title-btn" type="button">Iniciar Jogo</button>
+                <button id="btn-controls" class="title-btn" type="button">Controles</button>
+                <button id="btn-lore" class="title-btn" type="button">Lore</button>
+            </div>
+
+            <!-- Painel de Controles idêntico ao HUD -->
+            <div id="title-controls-panel" class="title-subpanel" hidden>
+                <div class="hud-panel">
+                    <h1>CONTROLES:</h1>
+                    <div>Mover: <span class="key">W</span> <span class="key">A</span> <span class="key">S</span> <span class="key">D</span> para andar</div>
+                    <div>Visão: <span class="key">Mouse</span> (Clique na tela para travar o cursor)</div>
+                    <div>Lanterna: <span class="key">F</span> (<span style="color: #4caf50; font-weight: bold;">LIGADA</span> / <span style="color: #f44336; font-weight: bold;">DESLIGADA</span>)</div>
+                    <div>HUD: <span class="key">H</span> para ocultar/exibir</div>
+                </div>
+                <button id="btn-controls-back" class="title-btn title-btn-back" type="button">Voltar</button>
+            </div>
+
+            <!-- Painel de Lore com texto placeholder -->
+            <div id="title-lore-panel" class="title-subpanel" hidden>
+                <div class="lore-box">
+                    <h2>Lore</h2>
+                    <p class="lore-text">
+                        LOREM IPSUM DOLOR SIT AMET, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat. Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia deserunt mollit anim id est laborum.
+                    </p>
+                </div>
+                <button id="btn-lore-back" class="title-btn title-btn-back" type="button">Voltar</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="canvas-container" hidden="hidden">
         <canvas id="glcanvas1"></canvas>
         <div id="crosshair"></div>
 
@@ -130,12 +80,134 @@
             <div>Controles: <span class="key">W</span> <span class="key">A</span> <span class="key">S</span> <span class="key">D</span> para andar</div>
             <div>Visão: <span class="key">Mouse</span> (Clique na tela para travar o cursor)</div>
             <div>Lanterna: <span class="key">F</span> (<span id="hud-flashlight" style="color: #4caf50; font-weight: bold;">LIGADA</span>)</div>
+            <div>HUD: <span class="key">H</span> para ocultar/exibir</div>
         </div>
 
         <div id="click-prompt">Clique na tela para travar a câmera e explorar</div>
+
+        <!-- Tela de Game Over com Vignette suave e Texto Vermelho -->
+        <div id="game-over-screen" class="game-over-hidden">
+            <div class="game-over-vignette"></div>
+            <div class="game-over-content">
+                <h1 class="game-over-title">Game Over</h1>
+                <p class="game-over-subtitle">Pressione <span class="key">R</span> para reiniciar</p>
+                <button class="game-over-btn" onclick="location.reload()">Jogar Novamente</button>
+            </div>
+        </div>
+
+        <!-- Tela de Vitória com Escurecimento Gradual, Texto Verde e Confetti nos dois cantos -->
+        <div id="victory-screen" class="victory-hidden">
+            <!-- Dois radios ocultos que alternam animation-name para permitir múltiplos disparos -->
+            <input type="radio" name="cn-fire" id="cn-fire-a" class="cn-fire cn-fire-a">
+            <input type="radio" name="cn-fire" id="cn-fire-b" class="cn-fire cn-fire-b">
+
+            <!-- Canhão inferior esquerdo (dispara para a direita) -->
+            <div class="cannon-stage cannon-left" aria-hidden="true">
+                <div class="cannon-piece"></div>
+                <div class="cannon-piece"></div>
+                <div class="cannon-piece"></div>
+                <div class="cannon-piece"></div>
+                <div class="cannon-piece"></div>
+                <div class="cannon-piece"></div>
+                <div class="cannon-piece"></div>
+                <div class="cannon-piece"></div>
+                <div class="cannon-piece"></div>
+                <div class="cannon-piece"></div>
+                <div class="cannon-piece"></div>
+                <div class="cannon-piece"></div>
+                <div class="cannon-piece"></div>
+                <div class="cannon-piece"></div>
+                <div class="cannon-piece"></div>
+                <div class="cannon-piece"></div>
+                <div class="cannon-piece"></div>
+                <div class="cannon-piece"></div>
+            </div>
+
+            <!-- Canhão inferior direito (dispara para a esquerda) -->
+            <div class="cannon-stage cannon-right" aria-hidden="true">
+                <div class="cannon-piece"></div>
+                <div class="cannon-piece"></div>
+                <div class="cannon-piece"></div>
+                <div class="cannon-piece"></div>
+                <div class="cannon-piece"></div>
+                <div class="cannon-piece"></div>
+                <div class="cannon-piece"></div>
+                <div class="cannon-piece"></div>
+                <div class="cannon-piece"></div>
+                <div class="cannon-piece"></div>
+                <div class="cannon-piece"></div>
+                <div class="cannon-piece"></div>
+                <div class="cannon-piece"></div>
+                <div class="cannon-piece"></div>
+                <div class="cannon-piece"></div>
+                <div class="cannon-piece"></div>
+                <div class="cannon-piece"></div>
+                <div class="cannon-piece"></div>
+            </div>
+
+            <div class="victory-content">
+                <h1 class="victory-title">VOCÊ VENCEU!</h1>
+                <p class="victory-subtitle">PARABÉNS, AGORA VOLTE AO QUE ESTAVA FAZENDO.</p>
+                <p class="victory-hint">Pressione <span class="key">R</span> para reiniciar</p>
+                <div class="victory-actions">
+                    <button class="victory-btn" onclick="location.reload()">Jogar Novamente</button>
+                    <label for="cn-fire-a" class="victory-btn cn-btn-a">Comemorar</label>
+                    <label for="cn-fire-b" class="victory-btn cn-btn-b">Comemorar</label>
+                </div>
+            </div>
+        </div>
     </div>
 
     <script>
+        // Navegação imediata da tela de título (Controles / Lore / Voltar)
+        (function setupTitleScreenUI() {
+            const titleMenu = document.getElementById('title-menu');
+            const controlsPanel = document.getElementById('title-controls-panel');
+            const lorePanel = document.getElementById('title-lore-panel');
+
+            const btnStart = document.getElementById('btn-start-game');
+            const btnControls = document.getElementById('btn-controls');
+            const btnLore = document.getElementById('btn-lore');
+            const btnControlsBack = document.getElementById('btn-controls-back');
+            const btnLoreBack = document.getElementById('btn-lore-back');
+
+            const showMenu = () => {
+                if (titleMenu) titleMenu.hidden = false;
+                if (controlsPanel) controlsPanel.hidden = true;
+                if (lorePanel) lorePanel.hidden = true;
+            };
+
+            if (btnControls) {
+                btnControls.addEventListener('click', () => {
+                    if (titleMenu) titleMenu.hidden = true;
+                    if (lorePanel) lorePanel.hidden = true;
+                    if (controlsPanel) controlsPanel.hidden = false;
+                });
+            }
+
+            if (btnLore) {
+                btnLore.addEventListener('click', () => {
+                    if (titleMenu) titleMenu.hidden = true;
+                    if (controlsPanel) controlsPanel.hidden = true;
+                    if (lorePanel) lorePanel.hidden = false;
+                });
+            }
+
+            if (btnControlsBack) btnControlsBack.addEventListener('click', showMenu);
+            if (btnLoreBack) btnLoreBack.addEventListener('click', showMenu);
+
+            if (btnStart) {
+                btnStart.addEventListener('click', () => {
+                    window.__startGameRequested = true;
+                    if (window.__activeGame && typeof window.__activeGame.startGameplay === 'function') {
+                        window.__activeGame.startGameplay();
+                    } else {
+                        btnStart.textContent = 'Carregando...';
+                    }
+                });
+            }
+        })();
+
         // Ocultar prompt de clique quando o mouse estiver travado
         document.addEventListener('pointerlockchange', () => {
             const prompt = document.getElementById('click-prompt');
