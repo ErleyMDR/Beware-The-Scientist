@@ -188,7 +188,7 @@ class FPSCamera {
             if (this.keys[' '] || this.keys['space']) {
                 this.position[1] += verticalSpeed * deltaTime;
             }
-            if (this.keys['control'] && !this.keys['shift'] && !this.keys['k'] && !this.keys['x']) {
+            if (this.keys['c'] && !this.keys['shift'] && !this.keys['k'] && !this.keys['x']) {
                 this.position[1] = Math.max(eyeHeight, this.position[1] - verticalSpeed * deltaTime);
             }
         }

@@ -114,8 +114,8 @@ class Collectible {
     constructor(geometry, config = {}) {
         this.geometry = geometry;
         this.id = config.id ?? 1;
+        this.soundEffect = config.soundEffect ?? undefined;
         this.collected = false;
-        this.soundEffect = new Audio("src/assets/sound/651515__1bob__grab-item.wav")
 
         const triggerRadius = config.triggerRadius ?? 0.8;
         this.collider = new SphereCollider(geometry.position, triggerRadius, {
@@ -131,7 +131,11 @@ class Collectible {
      */
     collect() {
         this.collected = true;
-        this.soundEffect.play().then(r => r);
+        if (this.soundEffect !== undefined) {
+            this.soundEffect.play().then(r => r);
+        } else {
+            console.error(`Erro ao tocar efeito sonoro de coletável: soundEffect = ${this.soundEffect}`)
+        }
     }
 
     /**

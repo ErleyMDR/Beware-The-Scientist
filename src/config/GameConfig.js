@@ -4,6 +4,8 @@
  * apenas parâmetros estáticos, valores padrão e regras de inicialização.
  */
 
+const collectSound = new Audio("src/assets/sound/651515__1bob__grab-item.wav");
+
 class GameConfig {
     constructor(overrides = {}) {
         this.general = {
@@ -17,7 +19,7 @@ class GameConfig {
             textures: {
                 floor: "src/assets/textures/Fabric029_1K-JPG_Color.jpg",
                 walls: "src/assets/textures/Bricks073C_1K-JPG_Color.jpg",
-                statue: "src/assets/textures/Rock020_1K-JPG_Color.jpg",
+                pillars: "src/assets/textures/Rock020_1K-JPG_Color.jpg",
                 pages: "src/assets/textures/img.png"
             },
             models: {
@@ -51,7 +53,7 @@ class GameConfig {
 
         this.lighting = {
             ambient: {
-                color: [0.12, 0.12, 0.16]
+                color: [0.0, 0.0, 0.0]
             },
             flashlight: {
                 enabled: true,
@@ -66,14 +68,14 @@ class GameConfig {
                 size: 400,
                 repeatUV: 50
             },
-            centerCube: {
-                dimensions: [1.5, 1.5, 1.5],
-                initialPosition: [-3, 1.5, -5],
-                color: [0.85, 0.25, 0.2, 1.0],
-                rotationSpeed: 1.2,
-                floatSpeed: 2.0,
-                floatAmplitude: 0.3
-            },
+            // centerCube: {
+            //     dimensions: [1.5, 1.5, 1.5],
+            //     initialPosition: [-3, 1.5, -5],
+            //     color: [0.85, 0.25, 0.2, 1.0],
+            //     rotationSpeed: 1.2,
+            //     floatSpeed: 2.0,
+            //     floatAmplitude: 0.3
+            // },
             pillars: [
                 { dimensions: [1, 3, 1], position: [-8, 1.5, -8], color: [0.3, 0.5, 0.8, 1.0] },
                 { dimensions: [1, 3, 1], position: [ 8, 1.5, -8], color: [0.3, 0.8, 0.4, 1.0] },
@@ -82,24 +84,29 @@ class GameConfig {
             ],
             maze: {
                 cellSize: 10,
-                wallHeight: 4.0,
-                tileUVSize: 3.0,
+                wallHeight: 6.0,
+                tileUVSize: 1.0,
                 layout: [
-                    "###############",
-                    "#...#.....#...#",
-                    "#.#.#.###.#.#.#",
-                    "#.#...#.#...#.#",
-                    "#.###.#.#.###.#",
-                    "#.....#.#.....#",
-                    "###.#.....#.###",
-                    "#...#.....#...#",
-                    "#.#.#.....#.#.#",
-                    "#.#...#.#...#.#",
-                    "#.###.#.#.###.#",
-                    "#.....#.#.....#",
-                    "#.#.###.###.#.#",
-                    "#.#.........#.#",
-                    "###############"
+                    "####################",
+                    "#...#.....#........#",
+                    "#.#.#.###.#........#",
+                    "#.#...#............#",
+                    "#.###.#............#",
+                    "#.....#............#",
+                    "###.#..............#",
+                    "#...#..............#",
+                    "#.#.#..............#",
+                    "#.#...#.#..........#",
+                    "#.###.#.#..........#",
+                    "#.....#.#..........#",
+                    "#.#.###.###.#......#",
+                    "#.#.........#......#",
+                    "#.#.........#......#",
+                    "#..................#",
+                    "#..................#",
+                    "#..................#",
+                    "#..................#",
+                    "####################"
                 ],
                 walls: []
             },
@@ -122,9 +129,10 @@ class GameConfig {
             ...overrides.monster
         };
 
+        const radius = (this.environment.maze.layout[0].length / 2) * this.environment.maze.cellSize;
         this.objectives = {
             totalRequiredSlides: 8,
-            spawnRadius: 60,
+            spawnRadius: 5,
             collectibles: [
                 {
                     id: 1,
@@ -132,10 +140,11 @@ class GameConfig {
                     initialPosition: [3, 1.5, -5],
                     triggerRadius: 0.8,
                     emissiveColor: [0.7, 0.85, 1.0],
-                    emissiveIntensity: 0.6,
+                    emissiveIntensity: 0.3,
                     rotationSpeed: 1.2,
                     floatSpeed: 2.0,
-                    floatAmplitude: 0.3
+                    floatAmplitude: 0.3,
+                    soundEffect: collectSound
                 }
             ],
             ...overrides.objectives
@@ -144,5 +153,5 @@ class GameConfig {
 }
 
 
-const defaultDiff = new GameConfig();
-const hardDiff = new GameConfig();
+// const defaultDiff = new GameConfig();
+// const hardDiff = new GameConfig();
