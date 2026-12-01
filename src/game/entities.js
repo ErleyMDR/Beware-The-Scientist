@@ -108,7 +108,6 @@ class Player {
      * Mata o jogador
      * */
     kill() {
-        console.log("Player foi pego e assassinado!")
         this.alive = false;
     }
 }
