@@ -29,34 +29,34 @@ class World {
         this.floor = new Floor(floorConf.size, floorConf.repeatUV);
 
         // Objeto animado por transformações geométricas: Cubo
-        const cubeConf = environmentConfig.centerCube ?? {
-            dimensions: [1.5, 1.5, 1.5],
-            initialPosition: [-3, 1.5, -5],
-            color: [0.85, 0.25, 0.2, 1.0],
-            rotationSpeed: 1.2,
-            floatSpeed: 2.0,
-            floatAmplitude: 0.3
-        };
-        this.centerCubeConf = cubeConf;
-        this.centerCube = new Cube(
-            cubeConf.dimensions[0], cubeConf.dimensions[1], cubeConf.dimensions[2],
-            cubeConf.initialPosition,
-            cubeConf.color,
-            (cube, deltaTime) => {
-                cube.rotationY += cubeConf.rotationSpeed * deltaTime;
-                const nowSec = performance.now() / 1000.0;
-                cube.position[1] = cubeConf.initialPosition[1] + Math.sin(nowSec * cubeConf.floatSpeed) * cubeConf.floatAmplitude;
-                cube.updateModelMatrix();
-            }
-        );
+        // const cubeConf = environmentConfig.centerCube ?? {
+        //     dimensions: [1.5, 1.5, 1.5],
+        //     initialPosition: [-3, 1.5, -5],
+        //     color: [0.85, 0.25, 0.2, 1.0],
+        //     rotationSpeed: 1.2,
+        //     floatSpeed: 2.0,
+        //     floatAmplitude: 0.3
+        // };
+        // this.centerCubeConf = cubeConf;
+        // this.centerCube = new Cube(
+        //     cubeConf.dimensions[0], cubeConf.dimensions[1], cubeConf.dimensions[2],
+        //     cubeConf.initialPosition,
+        //     cubeConf.color,
+        //     (cube, deltaTime) => {
+        //         cube.rotationY += cubeConf.rotationSpeed * deltaTime;
+        //         const nowSec = performance.now() / 1000.0;
+        //         cube.position[1] = cubeConf.initialPosition[1] + Math.sin(nowSec * cubeConf.floatSpeed) * cubeConf.floatAmplitude;
+        //         cube.updateModelMatrix();
+        //     }
+        // );
 
         // Colisor AABB para o Cubo central (bloqueia movimento e visão)
-        this.centerCubeCollider = AABBCollider.fromCube(
-            cubeConf.initialPosition,
-            cubeConf.dimensions,
-            { parentEntity: this.centerCube, blocksMovement: true, blocksVision: true }
-        );
-        this.collisionManager.add(this.centerCubeCollider);
+        // this.centerCubeCollider = AABBCollider.fromCube(
+        //     cubeConf.initialPosition,
+        //     cubeConf.dimensions,
+        //     { parentEntity: this.centerCube, blocksMovement: true, blocksVision: true }
+        // );
+        // this.collisionManager.add(this.centerCubeCollider);
 
         // Objetos animados por transformações geométricas: Retângulos 2D (Páginas/Slides)
         const defaultCollectibleConf = {
@@ -190,7 +190,7 @@ class World {
 
         // 2. Criação dos buffers na GPU
         this.floorBuffers = this.renderer.createMeshBuffers(this.floor);
-        this.cubeBuffers = this.renderer.createMeshBuffers(this.centerCube);
+        // this.cubeBuffers = this.renderer.createMeshBuffers(this.centerCube);
         this.rectBuffers = this.collectibles[0]?.buffers ?? null;
         this.pillarBuffers = this.pillars.map(p => this.renderer.createMeshBuffers(p));
         this.mazeWallBuffers = this.mazeWalls.map(w => this.renderer.createMeshBuffers(w));
@@ -281,13 +281,13 @@ class World {
 
     update(deltaTime, player, camera, aspect) {
         // Atualiza a animação do cubo e reposiciona sua AABB
-        this.centerCube.animate(deltaTime);
-        if (this.centerCubeCollider) {
-            this.centerCubeCollider.setFromCenterAndSize(
-                this.centerCube.position,
-                this.centerCubeConf.dimensions
-            );
-        }
+        // this.centerCube.animate(deltaTime);
+        // if (this.centerCubeCollider) {
+        //     this.centerCubeCollider.setFromCenterAndSize(
+        //         this.centerCube.position,
+        //         this.centerCubeConf.dimensions
+        //     );
+        // }
 
         // Atualiza a animação de todos os slides e seus colisores esféricos se ainda não foram coletados
         for (let i = 0; i < this.collectibles.length; i++) {
@@ -353,13 +353,14 @@ class World {
     render(renderer) {
         // 1. Desenha o piso com textura
         renderer.drawMesh(this.floorBuffers, this.floor.modelMatrix, {
-            texture: renderer.textures.floor
+            texture: renderer.textures.floor?.color ?? renderer.textures.floor,
+            normalMap: renderer.textures.floor?.normal ?? null
         });
 
         // 2. Desenha o cubo central animado com cor sólida
-        renderer.drawMesh(this.cubeBuffers, this.centerCube.modelMatrix, {
-            color: this.centerCube.color
-        });
+        // renderer.drawMesh(this.cubeBuffers, this.centerCube.modelMatrix, {
+        //     color: this.centerCube.color
+        // });
 
         // 3. Desenha os retângulos 2D (Páginas/Slides) apenas se ainda NÃO foram coletados
         for (let i = 0; i < this.collectibles.length; i++) {
@@ -383,22 +384,24 @@ class World {
         // 4. Desenha os pilares estáticos com textura de parede
         for (let i = 0; i < this.pillars.length; i++) {
             renderer.drawMesh(this.pillarBuffers[i], this.pillars[i].modelMatrix, {
-                texture: renderer.textures.walls
+                texture: renderer.textures.pillars?.color ?? renderer.textures.pillars,
+                normalMap: renderer.textures.pillars?.normal ?? null
             });
         }
 
-        // 4b. Desenha as paredes do labirinto com a mesma textura dos pilares
+        // 4b. Desenha as paredes do labirinto com bump mapping (normal map)
         for (let i = 0; i < this.mazeWalls.length; i++) {
             renderer.drawMesh(this.mazeWallBuffers[i], this.mazeWalls[i].modelMatrix, {
-                texture: renderer.textures.walls
+                texture: renderer.textures.walls?.color ?? renderer.textures.walls,
+                normalMap: renderer.textures.walls?.normal ?? null
             });
         }
 
         // 5. Desenha o monstro (modelo OBJ) com cor sólida e iluminação de Phong
         if (this.monsterModel && this.monsterBuffers) {
             renderer.drawMesh(this.monsterBuffers, this.monsterModel.modelMatrix, {
-                // texture: renderer.textures.statue
-                color: this.monsterModel.color
+                texture: renderer.textures.pillars?.color ?? renderer.textures.pillars,
+                normalMap: renderer.textures.pillars?.normal ?? null
             });
         }
     }

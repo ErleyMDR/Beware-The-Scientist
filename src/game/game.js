@@ -41,6 +41,7 @@ class Game {
         this.lastTime = 0;
         this._setupEvents();
         this.updateSlidesHUD();
+        this.updateFlashlightHUD();
 
         if (typeof window !== "undefined") {
             window.__activeGame = this;
@@ -226,8 +227,12 @@ class Game {
         const entries = Object.entries(texturesMap);
 
         const loadedTextures = await Promise.all(
-            entries.map(async ([name, src]) => {
-                const image = await this._loadImage(src);
+            entries.map(async ([name, value]) => {
+                if (value && typeof value === "object") {
+                    const subTextures = await this._loadTextures(value);
+                    return [name, subTextures];
+                }
+                const image = await this._loadImage(value);
                 console.info(`Par de textura carregado: ${[name, image]}`);
                 return [name, image];
             })
@@ -281,11 +286,7 @@ class Game {
             // Tecla F para ligar/desligar lanterna (fonte de luz móvel)
             if (this.state === "PLAYING" && !e.ctrlKey && key === 'f') {
                 this.player.toggleFlashlight();
-                const hudFlashlight = document.getElementById("hud-flashlight");
-                if (hudFlashlight) {
-                    hudFlashlight.textContent = this.player.flashlight.enabled ? "LIGADA" : "DESLIGADA";
-                    hudFlashlight.style.color = this.player.flashlight.enabled ? "#4caf50" : "#f44336";
-                }
+                this.updateFlashlightHUD();
             }
 
             // Tecla H para desabilitar/alternar a presença do HUD sobre a tela
@@ -333,6 +334,7 @@ class Game {
         this.lastTime = performance.now();
         this.state = "PLAYING";
         this.updateSlidesHUD();
+        this.updateFlashlightHUD();
 
         // Tenta travar o ponteiro automaticamente ao clicar em Iniciar Jogo
         if (this.canvas && typeof this.canvas.requestPointerLock === "function") {
@@ -405,6 +407,41 @@ class Game {
     }
 
     /**
+     * Atualiza o indicador de estado e a barra de bateria da lanterna no HUD.
+     */
+    updateFlashlightHUD() {
+        if (!this.player || !this.player.flashlight) return;
+
+        const fl = this.player.flashlight;
+        const battery = Math.max(0.0, Math.min(1.0, fl.battery ?? 0.0));
+        const percent = battery * 100;
+        const roundedPercent = Math.round(percent);
+
+        const hudFlashlight = document.getElementById("hud-flashlight");
+        if (hudFlashlight) {
+            hudFlashlight.textContent = fl.enabled ? "LIGADA" : "DESLIGADA";
+            hudFlashlight.style.color = fl.enabled ? "#4caf50" : "#f44336";
+        }
+
+        const batteryFill = document.getElementById("flashlight-battery-fill");
+        if (batteryFill) {
+            batteryFill.style.width = `${percent.toFixed(1)}%`;
+            if (battery > 0.5) {
+                batteryFill.style.backgroundColor = "#4caf50";
+            } else if (battery > 0.2) {
+                batteryFill.style.backgroundColor = "#ff9800";
+            } else {
+                batteryFill.style.backgroundColor = "#f44336";
+            }
+        }
+
+        const batteryText = document.getElementById("flashlight-battery-text");
+        if (batteryText) {
+            batteryText.textContent = `${roundedPercent}%`;
+        }
+    }
+
+    /**
      * Desabilita ou reexibe os elementos do HUD sobre a tela.
      */
     toggleHUD() {
@@ -417,6 +454,10 @@ class Game {
         const slidesCounter = document.getElementById("slides-counter");
         if (slidesCounter) {
             slidesCounter.style.display = displayValue;
+        }
+        const batteryPanel = document.getElementById("flashlight-battery-panel");
+        if (batteryPanel) {
+            batteryPanel.style.display = this.hudVisible ? "flex" : "none";
         }
     }
 
@@ -482,6 +523,8 @@ class Game {
         );
         if (this.player) {
             this.player.syncCollider();
+            this.player.updateFlashlight(deltaTime);
+            this.updateFlashlightHUD();
         }
 
         // Atualiza o mundo, animações, IA do monstro e gatilhos de colisão
@@ -533,7 +576,7 @@ class Game {
     }
 
     _hideGameplayOverlays() {
-        const ids = ["hud", "slides-counter", "debug-fps", "crosshair", "click-prompt"];
+        const ids = ["hud", "top-right-hud", "slides-counter", "flashlight-battery-panel", "debug-fps", "crosshair", "click-prompt"];
         for (const id of ids) {
             const el = document.getElementById(id);
             if (el) el.style.display = "none";

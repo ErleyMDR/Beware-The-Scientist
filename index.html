@@ -85,8 +85,17 @@
 
         <div id="debug-fps" style="display: none;">FPS: 0</div>
 
-        <div id="slides-counter">
-            Slides: <span id="hud-slides-count">0 / 8</span>
+        <div id="top-right-hud">
+            <div id="slides-counter">
+                Slides: <span id="hud-slides-count">0 / 8</span>
+            </div>
+            <div id="flashlight-battery-panel" class="flashlight-battery-row">
+                <span>Bateria:</span>
+                <div class="flashlight-battery-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100">
+                    <div id="flashlight-battery-fill" class="flashlight-battery-fill" style="width: 100%;"></div>
+                </div>
+                <span id="flashlight-battery-text">100%</span>
+            </div>
         </div>
 
         <div id="click-prompt">Clique na tela para travar a câmera e explorar</div>
@@ -156,7 +165,7 @@
                 <p class="victory-subtitle">PARABÉNS, AGORA VOLTE AO QUE ESTAVA FAZENDO.</p>
                 <p class="victory-hint">Pressione <span class="key">R</span> para reiniciar</p>
                 <div class="victory-actions">
-                    <button class="victory-btn" onclick="location.reload()">Jogar Novamente</button>
+                    <button class="victory-btn" onclick="location.reload()">Voltar ao Menu</button>
                     <label for="cn-fire-a" class="victory-btn cn-btn-a">Comemorar</label>
                     <label for="cn-fire-b" class="victory-btn cn-btn-b">Comemorar</label>
                 </div>

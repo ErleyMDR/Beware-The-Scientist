@@ -80,31 +80,58 @@ class WebGLRenderer {
         in vec3 aPosition;
         in vec3 aNormal;
         in vec2 aTexCoord;
+        in vec3 aTangent;
+        in vec3 aBitangent;
     
         uniform mat4 uModel;
         uniform mat4 uView;
         uniform mat4 uProjection;
+
+        uniform vec3 uCamPos;
+        uniform vec3 uLightPos;
+        uniform vec3 uLightDir;
     
         out vec3 vWorldPos;
         out vec3 vWorldNormal;
         out vec2 vTexCoord;
+
+        out vec3 vTsLightPos;
+        out vec3 vTsViewPos;
+        out vec3 vTsFragPos;
+        out vec3 vTsLightDir;
     
         void main() {
             vec4 worldPos = uModel * vec4(aPosition, 1.0);
+            mat3 normalMatrix = transpose(inverse(mat3(uModel)));
     
             vWorldPos = worldPos.xyz;
-            vWorldNormal = normalize((uModel * vec4(aNormal, 0.0)).xyz);
+            vWorldNormal = normalize(normalMatrix * aNormal);
             vTexCoord = aTexCoord;
+
+            vec3 T = normalize(normalMatrix * aTangent);
+            vec3 B = normalize(normalMatrix * aBitangent);
+            vec3 N = vWorldNormal;
+            mat3 invTBN = transpose(mat3(T, B, N));
+
+            vTsLightPos = invTBN * uLightPos;
+            vTsViewPos = invTBN * uCamPos;
+            vTsFragPos = invTBN * worldPos.xyz;
+            vTsLightDir = invTBN * normalize(uLightDir);
     
             gl_Position = uProjection * uView * worldPos;
         }`;
 
         const fsSource = `#version 300 es
-        precision mediump float;
+        precision highp float;
     
         in vec3 vWorldPos;
         in vec3 vWorldNormal;
         in vec2 vTexCoord;
+
+        in vec3 vTsLightPos;
+        in vec3 vTsViewPos;
+        in vec3 vTsFragPos;
+        in vec3 vTsLightDir;
     
         uniform vec3 uCamPos;
         uniform vec3 uLightPos;
@@ -120,12 +147,14 @@ class WebGLRenderer {
         uniform int uUseTexture;
         uniform sampler2D uSampler;
         uniform vec4 uColor;
+
+        // Normal Mapping (Bump Mapping)
+        uniform int uUseNormalMap;
+        uniform sampler2D uNormalSampler;
     
         out vec4 fragColor;
     
         void main() {
-            vec3 N = normalize(vWorldNormal);
-    
             vec4 baseColor;
     
             if (uUseTexture == 1) {
@@ -142,15 +171,29 @@ class WebGLRenderer {
                 return;
             }
     
-            vec3 lightVec = uLightPos - vWorldPos;
+            vec3 N;
+            vec3 lightVec;
+            vec3 V;
+            vec3 spotDir;
+
+            if (uUseNormalMap == 1) {
+                N = normalize(texture(uNormalSampler, vTexCoord).rgb * 2.0 - 1.0);
+                lightVec = vTsLightPos - vTsFragPos;
+                V = normalize(vTsViewPos - vTsFragPos);
+                spotDir = normalize(vTsLightDir);
+            } else {
+                N = normalize(vWorldNormal);
+                lightVec = uLightPos - vWorldPos;
+                V = normalize(uCamPos - vWorldPos);
+                spotDir = normalize(uLightDir);
+            }
+
             float dist = length(lightVec);
-    
             vec3 L = normalize(lightVec);
-            vec3 V = normalize(uCamPos - vWorldPos);
     
             float attenuation = 1.0 / (1.0 + 0.01 * dist);
     
-            float spotEffect = dot(-L, normalize(uLightDir));
+            float spotEffect = dot(-L, spotDir);
             float spotFactor = smoothstep(0.78, 0.92, spotEffect);
     
             float diff = max(dot(N, L), 0.0);
@@ -195,7 +238,9 @@ class WebGLRenderer {
         const attribs = {
             position: gl.getAttribLocation(program, "aPosition"),
             normal: gl.getAttribLocation(program, "aNormal"),
-            texCoord: gl.getAttribLocation(program, "aTexCoord")
+            texCoord: gl.getAttribLocation(program, "aTexCoord"),
+            tangent: gl.getAttribLocation(program, "aTangent"),
+            bitangent: gl.getAttribLocation(program, "aBitangent")
         };
 
         // Localizações dos uniforms
@@ -217,7 +262,10 @@ class WebGLRenderer {
 
             useTexture: gl.getUniformLocation(program, "uUseTexture"),
             sampler: gl.getUniformLocation(program, "uSampler"),
-            color: gl.getUniformLocation(program, "uColor")
+            color: gl.getUniformLocation(program, "uColor"),
+
+            useNormalMap: gl.getUniformLocation(program, "uUseNormalMap"),
+            normalSampler: gl.getUniformLocation(program, "uNormalSampler")
         };
 
         this.locations = { attribs, uniforms };
@@ -228,8 +276,14 @@ class WebGLRenderer {
                 throw new Error(`Atributo não encontrado no shader: ${name}`);
             }
 
-            gl.enableVertexAttribArray(location);
+            if (name === "tangent" || name === "bitangent") {
+                gl.disableVertexAttribArray(location);
+            } else {
+                gl.enableVertexAttribArray(location);
+            }
         }
+        gl.vertexAttrib3f(attribs.tangent, 1, 0, 0);
+        gl.vertexAttrib3f(attribs.bitangent, 0, 1, 0);
 
         // Verificação dos uniforms
         for (const [name, location] of Object.entries(uniforms)) {
@@ -238,8 +292,10 @@ class WebGLRenderer {
             }
         }
 
-        // Unidade de textura padrão
+        // Unidades de textura padrão
         gl.uniform1i(uniforms.sampler, 0);
+        gl.uniform1i(uniforms.normalSampler, 1);
+        gl.uniform1i(uniforms.useNormalMap, 0);
 
         // Liberar shaders após a linkagem
         gl.detachShader(program, vertexShader);
@@ -253,16 +309,37 @@ class WebGLRenderer {
 
     }
 
+    _isTextureMap(value) {
+        return Boolean(
+            value &&
+            typeof value === "object" &&
+            value.constructor === Object &&
+            !("width" in value || "complete" in value || "src" in value)
+        );
+    }
+
     _initTextures(images) {
-        for (const [name, image] of Object.entries(images)) {
+        const buildTextureEntry = (name, entry) => {
+            if (this._isTextureMap(entry)) {
+                const subTextures = {};
+                for (const [subKey, subImage] of Object.entries(entry)) {
+                    subTextures[subKey] = buildTextureEntry(`${name}.${subKey}`, subImage);
+                }
+                return subTextures;
+            }
+
             console.log(`Carregando textura: ${name}`);
-            console.log("Imagem:", image);
-            console.log("Dimensões:", image.width, image.height);
-            console.log("Completa:", image.complete);
+            console.log("Imagem:", entry);
+            console.log("Dimensões:", entry.width, entry.height);
+            console.log("Completa:", entry.complete);
 
-            this.textures[name] = this.createTextureFromSource(image);
+            const texture = this.createTextureFromSource(entry);
+            console.log("WebGLTexture:", texture);
+            return texture;
+        };
 
-            console.log("WebGLTexture:", this.textures[name]);
+        for (const [name, image] of Object.entries(images)) {
+            this.textures[name] = buildTextureEntry(name, image);
         }
     }
 
@@ -362,6 +439,20 @@ class WebGLRenderer {
         gl.bindBuffer(gl.ARRAY_BUFFER, texBuffer);
         gl.bufferData(gl.ARRAY_BUFFER, geometry.texCoords, gl.STATIC_DRAW);
 
+        let tangentBuffer = null;
+        if (geometry.tangents) {
+            tangentBuffer = gl.createBuffer();
+            gl.bindBuffer(gl.ARRAY_BUFFER, tangentBuffer);
+            gl.bufferData(gl.ARRAY_BUFFER, geometry.tangents, gl.STATIC_DRAW);
+        }
+
+        let bitangentBuffer = null;
+        if (geometry.bitangents) {
+            bitangentBuffer = gl.createBuffer();
+            gl.bindBuffer(gl.ARRAY_BUFFER, bitangentBuffer);
+            gl.bufferData(gl.ARRAY_BUFFER, geometry.bitangents, gl.STATIC_DRAW);
+        }
+
         // Buffer de índices (opcional — usado por modelos OBJ carregados)
         let indexBuffer = null;
         let indexCount = 0;
@@ -376,6 +467,8 @@ class WebGLRenderer {
             pos: posBuffer,
             norm: normBuffer,
             tex: texBuffer,
+            tangent: tangentBuffer,
+            bitangent: bitangentBuffer,
             count: geometry.vertexCount,
             index: indexBuffer,
             indexCount: indexCount
@@ -417,15 +510,45 @@ class WebGLRenderer {
 
         gl.uniformMatrix4fv(this.locations.uniforms.model, false, modelMatrix);
 
-        if (options.texture) {
+        const isTextureMap = Boolean(
+            options.texture &&
+            typeof options.texture === "object" &&
+            options.texture.constructor === Object &&
+            "color" in options.texture
+        );
+        const colorTexture = isTextureMap ? options.texture.color : options.texture;
+        const normalTexture = options.normalMap ?? (isTextureMap ? options.texture.normal : null);
+
+        if (colorTexture) {
             gl.activeTexture(gl.TEXTURE0);
-            gl.bindTexture(gl.TEXTURE_2D, options.texture);
+            gl.bindTexture(gl.TEXTURE_2D, colorTexture);
             gl.uniform1i(this.locations.uniforms.sampler, 0);
             gl.uniform1i(this.locations.uniforms.useTexture, 1);
         } else {
             gl.uniform1i(this.locations.uniforms.useTexture, 0);
             const col = options.color || [1, 1, 1, 1];
             gl.uniform4fv(this.locations.uniforms.color, col);
+        }
+
+        if (normalTexture && buffers.tangent && buffers.bitangent) {
+            gl.activeTexture(gl.TEXTURE1);
+            gl.bindTexture(gl.TEXTURE_2D, normalTexture);
+            gl.uniform1i(this.locations.uniforms.normalSampler, 1);
+            gl.uniform1i(this.locations.uniforms.useNormalMap, 1);
+
+            gl.enableVertexAttribArray(this.locations.attribs.tangent);
+            gl.bindBuffer(gl.ARRAY_BUFFER, buffers.tangent);
+            gl.vertexAttribPointer(this.locations.attribs.tangent, 3, gl.FLOAT, false, 0, 0);
+
+            gl.enableVertexAttribArray(this.locations.attribs.bitangent);
+            gl.bindBuffer(gl.ARRAY_BUFFER, buffers.bitangent);
+            gl.vertexAttribPointer(this.locations.attribs.bitangent, 3, gl.FLOAT, false, 0, 0);
+        } else {
+            gl.uniform1i(this.locations.uniforms.useNormalMap, 0);
+            gl.disableVertexAttribArray(this.locations.attribs.tangent);
+            gl.vertexAttrib3f(this.locations.attribs.tangent, 1, 0, 0);
+            gl.disableVertexAttribArray(this.locations.attribs.bitangent);
+            gl.vertexAttrib3f(this.locations.attribs.bitangent, 0, 1, 0);
         }
 
         // Configuração de material emissivo (brilho próprio)
@@ -456,8 +579,7 @@ class WebGLRenderer {
     }
 
     _proceduralTexture() {
-        // Criar textura de piso procedural (azulejo/grade de terror)
-        // Isso funciona nativamente sem problemas de CORS ou servidor local!
+        // Criar textura de piso procedural (azulejo)
         const canvas = document.createElement("canvas");
         canvas.width = 256;
         canvas.height = 256;

@@ -259,8 +259,8 @@ class MonsterAI {
                 break;
 
             case "CHASING":
-                // Perseguir o jogador (validando booleano de estado do modo debug)
                 if (distanceToPlayer <= monster.detectionDistance) {
+                    // Perseguir o jogador (validando booleano de estado do modo debug)
                     if (this.chaseEnabled) {
                         this.seek(monster, player, deltaTime, collisionManager);
                     }
