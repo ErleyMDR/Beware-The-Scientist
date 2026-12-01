@@ -25,13 +25,71 @@ class Player {
         // Lanterna (Fonte de luz móvel que acompanha o jogador)
         this.flashlight = {
             enabled: flashlightConfig.enabled ?? true,
+            battery: playerConfig.flashlightBattery ?? 1.0,
+            depletionRate: flashlightConfig.depletionRate ?? playerConfig.depletionRate ?? 0.05,
+            replenishRate: flashlightConfig.replenishRate ?? playerConfig.replenishRate ?? 0.015,
+            depletionCooldown: flashlightConfig.depletionCooldown ?? playerConfig.depletionCooldown ?? 2.0,
+            cooldownRemaining: 0.0,
+            onSoundEffect: playerConfig.onSoundEffect,
+            offSoundEffect: playerConfig.offSoundEffect,
+            failSoundEffect: playerConfig.failSoundEffect,
             color: flashlightConfig.color ?? [1.0, 0.95, 0.8], // Luz quente de lanterna
             intensity: flashlightConfig.intensity ?? 1.2
         };
     }
 
     toggleFlashlight() {
-        this.flashlight.enabled = !this.flashlight.enabled;
+        if (this.flashlight.battery > 0.0) {
+            this.flashlight.enabled = !this.flashlight.enabled;
+
+            if (this.flashlight.enabled) {
+                if (this.flashlight.onSoundEffect && typeof this.flashlight.onSoundEffect.play === "function") {
+                    this.flashlight.onSoundEffect.play().then(r => r);
+                }
+            } else {
+                if (this.flashlight.offSoundEffect && typeof this.flashlight.offSoundEffect.play === "function") {
+                    this.flashlight.offSoundEffect.play().then(r => r);
+                }
+            }
+        } else {
+            this.flashlight.enabled = false;
+            if (this.flashlight.failSoundEffect && typeof this.flashlight.failSoundEffect.play === "function") {
+                this.flashlight.failSoundEffect.play().then(r => r);
+            }
+        }
+    }
+
+    /**
+     * Atualiza a carga da bateria da lanterna (depletionRate ao usar, replenishRate ao desligar).
+     * @param {number} deltaTime - Tempo decorrido em segundos.
+     */
+    updateFlashlight(deltaTime) {
+        if (!this.flashlight || deltaTime <= 0) return;
+
+        if (this.flashlight.enabled) {
+            this.flashlight.battery = Math.max(
+                0.0,
+                this.flashlight.battery - this.flashlight.depletionRate * deltaTime
+            );
+
+            if (this.flashlight.battery <= 0.0) {
+                this.flashlight.battery = 0.0;
+                this.flashlight.enabled = false;
+                this.flashlight.cooldownRemaining = this.flashlight.depletionCooldown;
+                if (this.flashlight.offSoundEffect && typeof this.flashlight.offSoundEffect.play === "function") {
+                    this.flashlight.offSoundEffect.play().then(r => r);
+                }
+            }
+        } else {
+            if (this.flashlight.cooldownRemaining > 0.0) {
+                this.flashlight.cooldownRemaining = Math.max(0.0, this.flashlight.cooldownRemaining - deltaTime);
+                return;
+            }
+            this.flashlight.battery = Math.min(
+                1.0,
+                this.flashlight.battery + this.flashlight.replenishRate * deltaTime
+            );
+        }
     }
 
     /**

@@ -353,7 +353,8 @@ class World {
     render(renderer) {
         // 1. Desenha o piso com textura
         renderer.drawMesh(this.floorBuffers, this.floor.modelMatrix, {
-            texture: renderer.textures.floor
+            texture: renderer.textures.floor?.color ?? renderer.textures.floor,
+            normalMap: renderer.textures.floor?.normal ?? null
         });
 
         // 2. Desenha o cubo central animado com cor sólida
@@ -383,22 +384,24 @@ class World {
         // 4. Desenha os pilares estáticos com textura de parede
         for (let i = 0; i < this.pillars.length; i++) {
             renderer.drawMesh(this.pillarBuffers[i], this.pillars[i].modelMatrix, {
-                texture: renderer.textures.pillars
+                texture: renderer.textures.pillars?.color ?? renderer.textures.pillars,
+                normalMap: renderer.textures.pillars?.normal ?? null
             });
         }
 
-        // 4b. Desenha as paredes do labirinto com a mesma textura dos pilares
+        // 4b. Desenha as paredes do labirinto com bump mapping (normal map)
         for (let i = 0; i < this.mazeWalls.length; i++) {
             renderer.drawMesh(this.mazeWallBuffers[i], this.mazeWalls[i].modelMatrix, {
-                texture: renderer.textures.walls
+                texture: renderer.textures.walls?.color ?? renderer.textures.walls,
+                normalMap: renderer.textures.walls?.normal ?? null
             });
         }
 
         // 5. Desenha o monstro (modelo OBJ) com cor sólida e iluminação de Phong
         if (this.monsterModel && this.monsterBuffers) {
             renderer.drawMesh(this.monsterBuffers, this.monsterModel.modelMatrix, {
-                // texture: renderer.textures.statue
-                color: this.monsterModel.color
+                texture: renderer.textures.pillars?.color ?? renderer.textures.pillars,
+                normalMap: renderer.textures.pillars?.normal ?? null
             });
         }
     }

@@ -255,6 +255,29 @@ class Cube extends GeometryObject {
             -1,  0,  0,  -1,  0,  0,  -1,  0,  0
         ]);
 
+        const repeatFaceVec = (x, y, z) => [
+            x, y, z,  x, y, z,  x, y, z,
+            x, y, z,  x, y, z,  x, y, z
+        ];
+
+        this.tangents = new Float32Array([
+            ...repeatFaceVec( 1,  0,  0), // Frente (+Z)
+            ...repeatFaceVec(-1,  0,  0), // Trás (-Z)
+            ...repeatFaceVec( 1,  0,  0), // Cima (+Y)
+            ...repeatFaceVec( 1,  0,  0), // Baixo (-Y)
+            ...repeatFaceVec( 0,  0, -1), // Direita (+X)
+            ...repeatFaceVec( 0,  0,  1)  // Esquerda (-X)
+        ]);
+
+        this.bitangents = new Float32Array([
+            ...repeatFaceVec( 0,  1,  0), // Frente (+Z)
+            ...repeatFaceVec( 0,  1,  0), // Trás (-Z)
+            ...repeatFaceVec( 0,  0, -1), // Cima (+Y)
+            ...repeatFaceVec( 0,  0,  1), // Baixo (-Y)
+            ...repeatFaceVec( 0,  1,  0), // Direita (+X)
+            ...repeatFaceVec( 0,  1,  0)  // Esquerda (-X)
+        ]);
+
         const makeFaceUV = (uScale, vScale) => [
             0, 0,  uScale, 0,  uScale, vScale,
             0, 0,  uScale, vScale,  0, vScale

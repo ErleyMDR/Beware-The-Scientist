@@ -5,6 +5,10 @@
  */
 
 const collectSound = new Audio("src/assets/sound/651515__1bob__grab-item.wav");
+const flashOn = new Audio("src/assets/sound/flash-on.wav");
+const flashOff = new Audio("src/assets/sound/flash-off.wav");
+const flashlightFailSound = new Audio("src/assets/sound/FlashError.ogg");
+
 
 class GameConfig {
     constructor(overrides = {}) {
@@ -17,9 +21,18 @@ class GameConfig {
 
         this.assets = {
             textures: {
-                floor: "src/assets/textures/Fabric029_1K-JPG_Color.jpg",
-                walls: "src/assets/textures/Bricks073C_1K-JPG_Color.jpg",
-                pillars: "src/assets/textures/Rock020_1K-JPG_Color.jpg",
+                floor: {
+                    color: "src/assets/textures/Fabric029_1K-JPG/Fabric029_1K-JPG_Color.jpg",
+                    normal: "src/assets/textures/Fabric029_1K-JPG/Fabric029_1K-JPG_NormalGL.jpg"
+                },
+                walls: {
+                    color: "src/assets/textures/Bricks073C_1K-JPG/Bricks073C_1K-JPG_Color.jpg",
+                    normal: "src/assets/textures/Bricks073C_1K-JPG/Bricks073C_1K-JPG_NormalGL.jpg"
+                },
+                pillars: {
+                    color: "src/assets/textures/Rock020_1K-JPG/Rock020_1K-JPG_Color.jpg",
+                    normal: "src/assets/textures/Rock020_1K-JPG/Rock020_1K-JPG_NormalGL.jpg"
+                },
                 pages: "src/assets/textures/img.png"
             },
             models: {
@@ -33,6 +46,10 @@ class GameConfig {
             walkSpeed: 4.5,
             sprintSpeed: 7.0, // walkSpeed * 1.5
             totalSlides: 8,
+            flashlightBattery: 1.0,
+            onSoundEffect: flashOn,
+            offSoundEffect: flashOff,
+            failSoundEffect: flashlightFailSound,
             collider: {
                 radius: 0.4,
                 height: 1.8,
@@ -53,12 +70,15 @@ class GameConfig {
 
         this.lighting = {
             ambient: {
-                color: [0.0, 0.0, 0.0]
+                color: [0.08, 0.08, 0.12]
             },
             flashlight: {
                 enabled: true,
                 color: [1.0, 0.95, 0.8],
-                intensity: 1.2
+                intensity: 1.2,
+                depletionRate: 0.05,
+                replenishRate: 0.015,
+                depletionCooldown: 2.0
             },
             ...overrides.lighting
         };
@@ -85,23 +105,23 @@ class GameConfig {
             maze: {
                 cellSize: 10,
                 wallHeight: 6.0,
-                tileUVSize: 1.0,
+                tileUVSize: 3.5,
                 layout: [
                     "####################",
-                    "#...#.....#........#",
-                    "#.#.#.###.#........#",
-                    "#.#...#............#",
-                    "#.###.#............#",
-                    "#.....#............#",
-                    "###.#..............#",
-                    "#...#..............#",
-                    "#.#.#..............#",
-                    "#.#...#.#..........#",
-                    "#.###.#.#..........#",
-                    "#.....#.#..........#",
-                    "#.#.###.###.#......#",
-                    "#.#.........#......#",
-                    "#.#.........#......#",
+                    "#..................#",
+                    "#..................#",
+                    "#..................#",
+                    "#..................#",
+                    "#..................#",
+                    "#..................#",
+                    "#..................#",
+                    "#..................#",
+                    "#..................#",
+                    "#..................#",
+                    "#..................#",
+                    "#..................#",
+                    "#..................#",
+                    "#..................#",
                     "#..................#",
                     "#..................#",
                     "#..................#",
