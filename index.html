@@ -46,11 +46,22 @@
                 <button id="btn-lore" class="title-btn" type="button">Lore</button>
             </div>
 
+            <!-- Painel de seleção de dificuldade -->
+            <div id="title-difficulty-panel" class="title-subpanel" hidden>
+                <h2 class="difficulty-heading">Selecione a Dificuldade</h2>
+                <div class="title-menu">
+                    <button id="btn-diff-normal" class="title-btn" type="button">Normal</button>
+                    <button id="btn-diff-hard" class="title-btn" type="button">Difícil</button>
+                </div>
+                <button id="btn-difficulty-back" class="title-btn title-btn-back" type="button">Voltar</button>
+            </div>
+
             <!-- Painel de Controles idêntico ao HUD -->
             <div id="title-controls-panel" class="title-subpanel" hidden>
                 <div class="hud-panel">
                     <h1>CONTROLES:</h1>
                     <div>Mover: <span class="key">W</span> <span class="key">A</span> <span class="key">S</span> <span class="key">D</span> para andar</div>
+                    <div>Correr: Segure <span class="key">Shift</span> enquanto se move</div>
                     <div>Visão: <span class="key">Mouse</span> (Clique na tela para travar o cursor)</div>
                     <div>Lanterna: <span class="key">F</span> (<span style="color: #4caf50; font-weight: bold;">LIGADA</span> / <span style="color: #f44336; font-weight: bold;">DESLIGADA</span>)</div>
                     <div>HUD: <span class="key">H</span> para ocultar/exibir</div>
@@ -78,6 +89,7 @@
         <div id="hud">
             <h1>JOGO DE TERROR</h1>
             <div>Controles: <span class="key">W</span> <span class="key">A</span> <span class="key">S</span> <span class="key">D</span> para andar</div>
+            <div>Segure <span class="key">Shift</span> para correr</div>
             <div>Visão: <span class="key">Mouse</span> (Clique na tela para travar o cursor)</div>
             <div>Lanterna: <span class="key">F</span> (<span id="hud-flashlight" style="color: #4caf50; font-weight: bold;">LIGADA</span>)</div>
             <div>HUD: <span class="key">H</span> para ocultar/exibir</div>
@@ -105,6 +117,7 @@
             <div class="game-over-vignette"></div>
             <div class="game-over-content">
                 <h1 class="game-over-title">Game Over</h1>
+                <h2 class="game-over-title">Você está reprovado</h2>
                 <p class="game-over-subtitle">Pressione <span class="key">R</span> para reiniciar</p>
                 <button class="game-over-btn" onclick="location.reload()">Jogar Novamente</button>
             </div>
@@ -174,52 +187,86 @@
     </div>
 
     <script>
-        // Navegação imediata da tela de título (Controles / Lore / Voltar)
+        // Navegação imediata da tela de título (Dificuldade / Controles / Lore / Voltar)
         (function setupTitleScreenUI() {
             const titleMenu = document.getElementById('title-menu');
+            const difficultyPanel = document.getElementById('title-difficulty-panel');
             const controlsPanel = document.getElementById('title-controls-panel');
             const lorePanel = document.getElementById('title-lore-panel');
 
             const btnStart = document.getElementById('btn-start-game');
             const btnControls = document.getElementById('btn-controls');
             const btnLore = document.getElementById('btn-lore');
+            const btnDiffNormal = document.getElementById('btn-diff-normal');
+            const btnDiffHard = document.getElementById('btn-diff-hard');
+            const btnDifficultyBack = document.getElementById('btn-difficulty-back');
             const btnControlsBack = document.getElementById('btn-controls-back');
             const btnLoreBack = document.getElementById('btn-lore-back');
 
-            const showMenu = () => {
-                if (titleMenu) titleMenu.hidden = false;
+            const hideAllSubpanels = () => {
+                if (difficultyPanel) difficultyPanel.hidden = true;
                 if (controlsPanel) controlsPanel.hidden = true;
                 if (lorePanel) lorePanel.hidden = true;
             };
 
+            const showMenu = () => {
+                hideAllSubpanels();
+                if (titleMenu) titleMenu.hidden = false;
+            };
+
+            const showSubpanel = (panel) => {
+                if (titleMenu) titleMenu.hidden = true;
+                hideAllSubpanels();
+                if (panel) panel.hidden = false;
+            };
+
+            if (btnStart) {
+                btnStart.addEventListener('click', () => showSubpanel(difficultyPanel));
+            }
             if (btnControls) {
-                btnControls.addEventListener('click', () => {
-                    if (titleMenu) titleMenu.hidden = true;
-                    if (lorePanel) lorePanel.hidden = true;
-                    if (controlsPanel) controlsPanel.hidden = false;
-                });
+                btnControls.addEventListener('click', () => showSubpanel(controlsPanel));
             }
-
             if (btnLore) {
-                btnLore.addEventListener('click', () => {
-                    if (titleMenu) titleMenu.hidden = true;
-                    if (controlsPanel) controlsPanel.hidden = true;
-                    if (lorePanel) lorePanel.hidden = false;
-                });
+                btnLore.addEventListener('click', () => showSubpanel(lorePanel));
             }
 
+            if (btnDifficultyBack) btnDifficultyBack.addEventListener('click', showMenu);
             if (btnControlsBack) btnControlsBack.addEventListener('click', showMenu);
             if (btnLoreBack) btnLoreBack.addEventListener('click', showMenu);
 
-            if (btnStart) {
-                btnStart.addEventListener('click', () => {
-                    window.__startGameRequested = true;
-                    if (window.__activeGame && typeof window.__activeGame.startGameplay === 'function') {
-                        window.__activeGame.startGameplay();
-                    } else {
-                        btnStart.textContent = 'Carregando...';
+            const handleDifficultySelection = async (difficulty, clickedBtn) => {
+                const diffButtons = [btnDiffNormal, btnDiffHard, btnDifficultyBack].filter(Boolean);
+                const originalLabels = new Map(diffButtons.map((btn) => [btn, btn.textContent]));
+
+                diffButtons.forEach((btn) => { btn.disabled = true; });
+                if (clickedBtn && (typeof isAssetsReady !== 'function' || !isAssetsReady())) {
+                    clickedBtn.textContent = 'Carregando...';
+                }
+
+                try {
+                    const game = typeof startGameWithDifficulty === 'function'
+                        ? await startGameWithDifficulty(difficulty)
+                        : null;
+                    if (!game) {
+                        diffButtons.forEach((btn) => {
+                            btn.disabled = false;
+                            btn.textContent = originalLabels.get(btn);
+                        });
                     }
-                });
+                } catch (err) {
+                    console.error(err);
+                    diffButtons.forEach((btn) => {
+                        btn.disabled = false;
+                        btn.textContent = originalLabels.get(btn);
+                    });
+                }
+            };
+
+            if (btnDiffNormal) {
+                btnDiffNormal.addEventListener('click', () => handleDifficultySelection('normal', btnDiffNormal));
+            }
+            if (btnDiffHard) {
+                btnDiffHard.addEventListener('click', () => handleDifficultySelection('hard', btnDiffHard));
             }
         })();
 

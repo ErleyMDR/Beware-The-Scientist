@@ -210,8 +210,8 @@ class MonsterAI {
             return;
         }
 
-        // Velocidade progressiva: mais rápido quando próximo
-        const speed = distance > 10.0 ? monster.speed : monster.chaseSpeed;
+        // Velocidade progressiva: mais lento quando próximo
+        const speed = distance > 10.0 ? monster.chaseSpeed : monster.speed;
 
         const dirX = dx / distance;
         const dirZ = dz / distance;
