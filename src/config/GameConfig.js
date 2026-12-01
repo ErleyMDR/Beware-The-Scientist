@@ -146,11 +146,11 @@ class GameConfig {
             initialPosition: [0, 0, -12],
             color: [0.8, 0.8, 0.85, 1.0],
             scale: [1.0, 1.0, 1.0],
-            speed: 8.0,
-            chaseSpeed: 12.5,
+            speed: 6.0,
+            chaseSpeed: 8.5,
             stopDistance: 1.5,
             detectionDistance: 35.0,
-            unfreezeDelay: 0.35,
+            unfreezeDelay: 1.35,
             collider: {
                 radius: 0.5,
                 height: 2.2
@@ -163,10 +163,10 @@ class GameConfig {
                 enabled: true,
                 chaseRange: 20.0,
                 outOfRangeDuration: 5.0,
-                minDistance: 6.0,
-                maxDistance: 12.0,
-                cooldown: 10.0,
-                requireOcclusion: false,          // padrão híbrido: fora do frustum + prioriza oclusão por parede
+                minDistance: 12.0,
+                maxDistance: 18.0,
+                cooldown: 25.0,
+                requireOcclusion: true,          // padrão híbrido: fora do frustum + prioriza oclusão por parede
                 subdivisionsPerCell: 2,
                 debugLog: true
             },
