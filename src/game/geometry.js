@@ -338,6 +338,8 @@ class ModelObject extends GeometryObject {
         this.normals = object.normals;
         this.texCoords = object.texCoords;
         this.indices = object.indices;
+        this.groups = Array.isArray(object.groups) ? object.groups : null;
+        this.materials = object.materials ?? null;
         this.vertexCount = this.positions.length / 3;
     }
 }

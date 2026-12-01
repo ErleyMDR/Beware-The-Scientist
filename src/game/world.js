@@ -177,9 +177,12 @@ class World {
         this.monsterBuffers = null;
         this.monsterAI = null;
 
-        if (models.angel) {
+        const monsterModelKey = monsterConfig.model ?? "prof";
+        const selectedMonsterMesh = models[monsterModelKey] ?? models.prof ?? models.angel;
+
+        if (selectedMonsterMesh) {
             this.monsterModel = new ModelObject(
-                models.angel,
+                selectedMonsterMesh,
                 monsterConfig.initialPosition ?? [0, 0, -12],
                 monsterConfig.color ?? [0.8, 0.8, 0.85, 1.0],
                 null,
@@ -194,7 +197,7 @@ class World {
                 this.collisionManager.add(this.monster.collider);
             }
         } else {
-            console.warn("World: Modelo 'angel' não encontrado em models. Monstro não será renderizado.");
+            console.warn(`World: Modelo '${monsterModelKey}' não encontrado em models. Monstro não será renderizado.`);
         }
 
         // 2. Criação dos buffers na GPU
@@ -671,12 +674,25 @@ class World {
             });
         }
 
-        // 5. Desenha o monstro (modelo OBJ) com cor sólida e iluminação de Phong
+        // 5. Desenha o monstro (modelo OBJ com materiais MTL ou fallback texturizado/cor sólida)
         if (this.monsterModel && this.monsterBuffers) {
-            renderer.drawMesh(this.monsterBuffers, this.monsterModel.modelMatrix, {
-                texture: renderer.textures.pillars?.color ?? renderer.textures.pillars,
-                normalMap: renderer.textures.pillars?.normal ?? null
-            });
+            if (this.monsterModel.groups && this.monsterModel.groups.length > 0) {
+                for (let i = 0; i < this.monsterModel.groups.length; i++) {
+                    const group = this.monsterModel.groups[i];
+                    renderer.drawMesh(this.monsterBuffers, this.monsterModel.modelMatrix, {
+                        color: group.color,
+                        emissiveColor: group.emissive,
+                        emissiveIntensity: group.emissiveIntensity ?? 0.0,
+                        first: group.first,
+                        count: group.count
+                    });
+                }
+            } else {
+                renderer.drawMesh(this.monsterBuffers, this.monsterModel.modelMatrix, {
+                    texture: renderer.textures.pillars?.color ?? renderer.textures.pillars,
+                    normalMap: renderer.textures.pillars?.normal ?? null
+                });
+            }
         }
     }
 }

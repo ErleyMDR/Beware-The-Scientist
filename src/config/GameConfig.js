@@ -36,7 +36,13 @@ class GameConfig {
                 pages: "src/assets/textures/img.png"
             },
             models: {
-                angel: "src/assets/obj/angel_statue_2.obj"
+                angel: {
+                    obj: "src/assets/models/angel_statue_2.obj"
+                },
+                prof: {
+                    obj: "src/assets/models/professor.obj",
+                    mtl: "src/assets/models/professor.mtl"
+                }
             },
             ...overrides.assets
         };
@@ -136,6 +142,7 @@ class GameConfig {
         };
 
         this.monster = {
+            model: "prof",
             initialPosition: [0, 0, -12],
             color: [0.8, 0.8, 0.85, 1.0],
             scale: [1.0, 1.0, 1.0],
@@ -146,7 +153,7 @@ class GameConfig {
             unfreezeDelay: 0.35,
             collider: {
                 radius: 0.5,
-                height: 2.85
+                height: 2.2
             },
             visibility: {
                 sampleRatios: [0.15, 0.50, 0.85], // parte inferior, centro do tronco, cabeça

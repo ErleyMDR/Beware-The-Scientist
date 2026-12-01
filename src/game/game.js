@@ -262,8 +262,10 @@ class Game {
 
         const loadedObjects = await Promise.all(
             entries.map(async ([name, src]) => {
-                const obj = await ObjReader.loadOBJ(src);
-                console.info(`Par de OBJ carregado: ${[name, obj]}`)
+                const objUrl = typeof src === "string" ? src : src?.obj;
+                const mtlUrl = typeof src === "object" && src ? (src.mtl ?? null) : null;
+                const obj = await ObjReader.loadOBJ(objUrl, mtlUrl);
+                console.info(`Par de OBJ carregado: ${name}`, obj);
                 return [name, obj];
             })
         );
