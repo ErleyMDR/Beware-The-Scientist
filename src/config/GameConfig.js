@@ -146,6 +146,21 @@ class GameConfig {
                 radius: 0.5,
                 height: 2.85
             },
+            visibility: {
+                sampleRatios: [0.15, 0.50, 0.85], // parte inferior, centro do tronco, cabeça
+                frustumMargin: 0.6                // margem conservadora (~raio do modelo OBJ)
+            },
+            teleport: {
+                enabled: true,
+                chaseRange: 20.0,
+                outOfRangeDuration: 5.0,
+                minDistance: 6.0,
+                maxDistance: 12.0,
+                cooldown: 10.0,
+                requireOcclusion: false,          // padrão híbrido: fora do frustum + prioriza oclusão por parede
+                subdivisionsPerCell: 2,
+                debugLog: true
+            },
             ...overrides.monster
         };
 

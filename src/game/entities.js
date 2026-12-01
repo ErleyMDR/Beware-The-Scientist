@@ -130,16 +130,43 @@ class Monster {
         this.unfreezeDelay = monsterConfig.unfreezeDelay ?? 0.35;
 
         // Estado da máquina de estados finita (FSM)
-        this.state = "IDLE"; // IDLE | CHASING | OBSERVED | ATTACKING
+        this.state = "IDLE"; // IDLE | CHASING | OBSERVED | REPOSITIONING | ATTACKING
         this.isObserved = false;
         this.timeSinceUnobserved = 0;
 
-        // Altura aproximada do modelo para amostragem de pontos no frustum e colisor
-        this.height = 2.85;
+        // Dimensões dinâmicas baseadas no collider e na escala do modelo OBJ (origem na base Y=0)
+        const colConf = monsterConfig.collider ?? {};
+        const scale = monsterConfig.scale ?? [1, 1, 1];
+        const scaleXZ = Math.max(Math.abs(scale[0] ?? 1), Math.abs(scale[2] ?? 1));
+        const scaleY = Math.abs(scale[1] ?? 1);
+
+        this.height = (colConf.height ?? 2.85) * scaleY;
+        this.radius = (colConf.radius ?? 0.5) * scaleXZ;
+
+        // Parâmetros de visibilidade (15% inferior, 50% tronco, 85% cabeça)
+        const visConf = monsterConfig.visibility ?? {};
+        this.visibilityRatios = Array.isArray(visConf.sampleRatios) && visConf.sampleRatios.length > 0
+            ? [...visConf.sampleRatios]
+            : [0.15, 0.50, 0.85];
+        this.frustumMargin = visConf.frustumMargin ?? Math.max(this.radius, 0.6);
+
+        // Parâmetros e estado de teletransporte controlado
+        const tpConf = monsterConfig.teleport ?? {};
+        this.teleport = {
+            enabled: tpConf.enabled ?? true,
+            chaseRange: tpConf.chaseRange ?? 20.0,
+            outOfRangeDuration: tpConf.outOfRangeDuration ?? 5.0,
+            minDistance: tpConf.minDistance ?? 6.0,
+            maxDistance: tpConf.maxDistance ?? 12.0,
+            cooldown: tpConf.cooldown ?? 10.0,
+            requireOcclusion: tpConf.requireOcclusion ?? false,
+            subdivisionsPerCell: tpConf.subdivisionsPerCell ?? 2,
+            debugLog: tpConf.debugLog ?? false
+        };
+        this.outOfRangeTimer = 0.0;
+        this.teleportCooldown = 0.0;
 
         // Colisor em cápsula do monstro
-        const colConf = monsterConfig.collider ?? {};
-        this.radius = colConf.radius ?? 0.5;
         this.collider = new CapsuleCollider(this.radius, this.height, this.position, {
             parentEntity: this,
             blocksMovement: true,
@@ -147,6 +174,35 @@ class Monster {
         });
 
         // Sincroniza a posição do ModelObject e do Collider
+        this._syncModel();
+    }
+
+    /**
+     * Calcula dinamicamente os pontos de verificação de visibilidade
+     * (parte inferior 15%, centro do tronco 50%, cabeça 85%) a partir de uma posição base.
+     *
+     * @param {Float32Array|number[]} [basePosition=this.position]
+     * @returns {number[][]}
+     */
+    getVisibilitySamplePoints(basePosition = this.position) {
+        const x = basePosition[0];
+        const y = basePosition[1];
+        const z = basePosition[2];
+        return this.visibilityRatios.map(ratio => [x, y + this.height * ratio, z]);
+    }
+
+    /**
+     * Reposiciona o monstro atomicamente, atualizando posição, orientação,
+     * matriz de transformação do ModelObject e CapsuleCollider.
+     *
+     * @param {Float32Array|number[]} newPosition
+     * @param {Float32Array|number[]|null} [targetPosition=null]
+     */
+    teleportTo(newPosition, targetPosition = null) {
+        Vec3.set(this.position, newPosition[0], newPosition[1] ?? 0, newPosition[2]);
+        if (targetPosition && this.model) {
+            this.faceTarget(targetPosition);
+        }
         this._syncModel();
     }
 

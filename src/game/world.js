@@ -162,6 +162,14 @@ class World {
             return this.collisionManager.add(aabb);
         });
 
+        // Posições navegáveis do labirinto para reposicionamento/teletransporte do monstro
+        const subdivisions = monsterConfig.teleport?.subdivisionsPerCell ?? 2;
+        this.navigablePositions = World.buildNavigablePositions(
+            environmentConfig.maze,
+            this.floor.half,
+            subdivisions
+        );
+
         // 1b. Instanciação do Monstro (Modelo OBJ + Entidade + Colisor em Cápsula)
         this.monsterModel = null;
         this.monster = null;
@@ -279,6 +287,62 @@ class World {
         return result;
     }
 
+    /**
+     * Gera pontos navegáveis determinísticos sobre as células abertas do labirinto (layout),
+     * evitando coordenadas aleatórias arbitrárias no espaço 3D.
+     *
+     * @param {object} [mazeConfig={}]
+     * @param {number} [floorHalf=100]
+     * @param {number} [subdivisions=2] - Subgrade interna por célula aberta (ex: 2 -> 2x2 pontos por célula)
+     * @returns {number[][]} Lista de posições [x, 0, z]
+     */
+    static buildNavigablePositions(mazeConfig = {}, floorHalf = 100, subdivisions = 2) {
+        const positions = [];
+        const subs = Math.max(1, Math.floor(subdivisions));
+
+        if (mazeConfig && Array.isArray(mazeConfig.layout) && mazeConfig.layout.length > 0) {
+            const cellSize = mazeConfig.cellSize ?? 10;
+            const rows = mazeConfig.layout.length;
+            const cols = Math.max(...mazeConfig.layout.map(r => r.length));
+            const halfRows = (rows - 1) / 2.0;
+            const halfCols = (cols - 1) / 2.0;
+            const step = cellSize / subs;
+
+            for (let r = 0; r < rows; r++) {
+                const rowStr = mazeConfig.layout[r];
+                for (let c = 0; c < rowStr.length; c++) {
+                    if (rowStr[c] === "#") continue;
+
+                    const cellCenterX = (c - halfCols) * cellSize;
+                    const cellCenterZ = (r - halfRows) * cellSize;
+                    const startX = cellCenterX - cellSize / 2.0 + step / 2.0;
+                    const startZ = cellCenterZ - cellSize / 2.0 + step / 2.0;
+
+                    for (let sr = 0; sr < subs; sr++) {
+                        for (let sc = 0; sc < subs; sc++) {
+                            positions.push([
+                                startX + sc * step,
+                                0,
+                                startZ + sr * step
+                            ]);
+                        }
+                    }
+                }
+            }
+            return positions;
+        }
+
+        // Fallback determinístico em grade caso não exista maze.layout
+        const step = 5.0;
+        const limit = Math.max(step, floorHalf - step);
+        for (let x = -limit; x <= limit; x += step) {
+            for (let z = -limit; z <= limit; z += step) {
+                positions.push([x, 0, z]);
+            }
+        }
+        return positions;
+    }
+
     update(deltaTime, player, camera, aspect) {
         // Atualiza a animação do cubo e reposiciona sua AABB
         // this.centerCube.animate(deltaTime);
@@ -344,9 +408,17 @@ class World {
             }
         }
 
-        // Atualiza a IA e posição do monstro com resolução de obstáculos e LoS
+        // Atualiza a IA e posição do monstro com resolução de obstáculos, LoS e teletransporte navegável
         if (this.monster && this.monsterAI) {
-            this.monsterAI.update(deltaTime, this.monster, player, camera, aspect, this.collisionManager);
+            this.monsterAI.update(
+                deltaTime,
+                this.monster,
+                player,
+                camera,
+                aspect,
+                this.collisionManager,
+                this.navigablePositions
+            );
         }
     }
 
