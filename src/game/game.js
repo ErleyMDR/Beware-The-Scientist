@@ -29,14 +29,17 @@ class Game {
         // Matriz de projeção perspectiva
         this.projectionMatrix = Mat4.create();
 
-        // Define posições aleatórias para os coletáveis dentro dos limites do Floor
+        // Gera o interior procedural do labirinto mantendo as bordas do GameConfig intactas
+        const runtimeEnvironment = this._generateProceduralEnvironment(this.config.environment);
+
+        // Define posições aleatórias para os coletáveis dentro dos limites do Floor (evitando paredes procedurais)
         const runtimeObjectives = this._generateRandomCollectibles(
             this.config.objectives,
-            this.config.environment
+            runtimeEnvironment
         );
 
         // O Mundo cuida das entidades do cenário, seus buffers e seu desenho!
-        this.world = new World(this.renderer, this, models, this.config.environment, runtimeObjectives, this.config.monster);
+        this.world = new World(this.renderer, this, models, runtimeEnvironment, runtimeObjectives, this.config.monster);
 
         this.lastTime = 0;
         this._setupEvents();
@@ -49,6 +52,51 @@ class Game {
                 this.startGameplay();
             }
         }
+    }
+
+    /**
+     * Cria uma cópia de runtime de environmentConfig com o interior do labirinto
+     * gerado proceduralmente (mantendo GameConfig estático e todas as bordas intactas).
+     */
+    _generateProceduralEnvironment(environmentConfig = {}) {
+        const maze = environmentConfig.maze;
+        if (
+            !maze ||
+            maze.procedural === false ||
+            !Array.isArray(maze.layout) ||
+            maze.layout.length < 3 ||
+            typeof World === "undefined" ||
+            typeof World.generateProceduralMazeLayout !== "function"
+        ) {
+            return environmentConfig;
+        }
+
+        const protectedPositions = [];
+        if (this.config.player?.initialPosition) {
+            protectedPositions.push(this.config.player.initialPosition);
+        }
+        if (this.config.monster?.initialPosition) {
+            protectedPositions.push(this.config.monster.initialPosition);
+        }
+        if (Array.isArray(environmentConfig.pillars)) {
+            for (const p of environmentConfig.pillars) {
+                if (p && p.position) protectedPositions.push(p.position);
+            }
+        }
+
+        const proceduralLayout = World.generateProceduralMazeLayout(maze.layout, {
+            cellSize: maze.cellSize ?? 10,
+            braidFactor: maze.braidFactor ?? 0.3,
+            protectedWorldPositions: protectedPositions
+        });
+
+        return {
+            ...environmentConfig,
+            maze: {
+                ...maze,
+                layout: proceduralLayout
+            }
+        };
     }
 
     /**
@@ -214,8 +262,10 @@ class Game {
 
         const loadedObjects = await Promise.all(
             entries.map(async ([name, src]) => {
-                const obj = await ObjReader.loadOBJ(src);
-                console.info(`Par de OBJ carregado: ${[name, obj]}`)
+                const objUrl = typeof src === "string" ? src : src?.obj;
+                const mtlUrl = typeof src === "object" && src ? (src.mtl ?? null) : null;
+                const obj = await ObjReader.loadOBJ(objUrl, mtlUrl);
+                console.info(`Par de OBJ carregado: ${name}`, obj);
                 return [name, obj];
             })
         );

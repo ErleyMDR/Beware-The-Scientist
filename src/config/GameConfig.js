@@ -36,7 +36,13 @@ class GameConfig {
                 pages: "src/assets/textures/img.png"
             },
             models: {
-                angel: "src/assets/obj/angel_statue_2.obj"
+                angel: {
+                    obj: "src/assets/models/angel_statue_2.obj"
+                },
+                prof: {
+                    obj: "src/assets/models/professor.obj",
+                    mtl: "src/assets/models/professor.mtl"
+                }
             },
             ...overrides.assets
         };
@@ -103,6 +109,8 @@ class GameConfig {
                 { dimensions: [1, 3, 1], position: [ 8, 1.5,  8], color: [0.7, 0.3, 0.8, 1.0] }
             ],
             maze: {
+                procedural: true,
+                braidFactor: 0.3,
                 cellSize: 10,
                 wallHeight: 6.0,
                 tileUVSize: 3.5,
@@ -134,6 +142,7 @@ class GameConfig {
         };
 
         this.monster = {
+            model: "prof",
             initialPosition: [0, 0, -12],
             color: [0.8, 0.8, 0.85, 1.0],
             scale: [1.0, 1.0, 1.0],
@@ -144,7 +153,22 @@ class GameConfig {
             unfreezeDelay: 0.35,
             collider: {
                 radius: 0.5,
-                height: 2.85
+                height: 2.2
+            },
+            visibility: {
+                sampleRatios: [0.15, 0.50, 0.85], // parte inferior, centro do tronco, cabeça
+                frustumMargin: 0.6                // margem conservadora (~raio do modelo OBJ)
+            },
+            teleport: {
+                enabled: true,
+                chaseRange: 20.0,
+                outOfRangeDuration: 5.0,
+                minDistance: 6.0,
+                maxDistance: 12.0,
+                cooldown: 10.0,
+                requireOcclusion: false,          // padrão híbrido: fora do frustum + prioriza oclusão por parede
+                subdivisionsPerCell: 2,
+                debugLog: true
             },
             ...overrides.monster
         };
@@ -152,7 +176,7 @@ class GameConfig {
         const radius = (this.environment.maze.layout[0].length / 2) * this.environment.maze.cellSize;
         this.objectives = {
             totalRequiredSlides: 8,
-            spawnRadius: 5,
+            spawnRadius: radius,
             collectibles: [
                 {
                     id: 1,

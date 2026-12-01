@@ -9,7 +9,7 @@ const skyboxColor = [0.05, 0.05, 0.07, 1.0];
 
 
 class WebGLRenderer {
-    constructor(canvas, textures, models) {
+    constructor(canvas, textures) {
         this.canvas = canvas;
         this.gl = this._initGL(canvas);
         if (!this.gl) {
@@ -19,13 +19,11 @@ class WebGLRenderer {
         this.program = null;
         this.locations = {};
         this.textures = {};
-        this.models = {};
         this.ambientColor = [0.12, 0.8, 0.16];
 
         this._setupGL();
         this._initShaders();
         this._initTextures(textures);
-        this._initModels(models);
     }
 
     _initGL(canvas) {
@@ -303,10 +301,6 @@ class WebGLRenderer {
 
         gl.deleteShader(vertexShader);
         gl.deleteShader(fragmentShader);
-    }
-
-    _initModels(models) {
-
     }
 
     _isTextureMap(value) {
