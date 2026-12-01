@@ -144,11 +144,17 @@ class Game {
         }
         if (Array.isArray(environmentConfig.pillars)) {
             for (const p of environmentConfig.pillars) {
+                const halfW = p.dimensions?.[0] !== undefined
+                    ? p.dimensions[0] / 2
+                    : (p.collider?.radius ?? p.radius ?? 0.5);
+                const halfD = p.dimensions?.[2] !== undefined
+                    ? p.dimensions[2] / 2
+                    : (p.collider?.radius ?? p.radius ?? 0.5);
                 obstacleBoxes.push({
                     x: p.position?.[0] ?? 0,
                     z: p.position?.[2] ?? 0,
-                    halfW: (p.dimensions?.[0] ?? 1) / 2 + pad,
-                    halfD: (p.dimensions?.[2] ?? 1) / 2 + pad
+                    halfW: halfW + pad,
+                    halfD: halfD + pad
                 });
             }
         }
@@ -240,21 +246,34 @@ class Game {
         };
     }
 
-    static async create(config = new GameConfig()) {
+    /**
+     * Pré-carrega texturas e modelos do GameConfig sem instanciar o Game.
+     * Permite carregar os assets em background enquanto o jogador navega no menu inicial.
+     */
+    static async preloadAssets(config = new GameConfig()) {
         const canvas = document.getElementById(config.general.canvasId);
         if (!canvas) {
             console.error(`Canvas ${config.general.canvasId} não encontrado.`);
-            return;
+            return null;
         }
 
         // Ajustar resolução interna do canvas para alta nitidez
         canvas.width = window.innerWidth;
         canvas.height = window.innerHeight;
 
-        const textures = await this._loadTextures(config.assets.textures);
-        const models = await this._loadModels(config.assets.models);
+        const [textures, models] = await Promise.all([
+            this._loadTextures(config.assets.textures),
+            this._loadModels(config.assets.models)
+        ]);
 
-        return new Game(canvas, textures, models, config);
+        return { canvas, textures, models };
+    }
+
+    static async create(config = new GameConfig()) {
+        const assets = await this.preloadAssets(config);
+        if (!assets) return;
+
+        return new Game(assets.canvas, assets.textures, assets.models, config);
     }
 
     static async _loadModels(modelsMap) {

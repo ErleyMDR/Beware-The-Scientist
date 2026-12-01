@@ -36,12 +36,16 @@ class GameConfig {
                 pages: "src/assets/textures/img.png"
             },
             models: {
-                angel: {
-                    obj: "src/assets/models/angel_statue_2.obj"
-                },
+                // angel: {
+                //     obj: "src/assets/models/angel_statue_2.obj"
+                // },
                 prof: {
                     obj: "src/assets/models/professor.obj",
                     mtl: "src/assets/models/professor.mtl"
+                },
+                pillars: {
+                    obj: "src/assets/models/coluna.obj",
+                    mtl: "src/assets/models/coluna.mtl"
                 }
             },
             ...overrides.assets
@@ -50,7 +54,7 @@ class GameConfig {
         this.player = {
             initialPosition: [0, 1.7, 8],
             walkSpeed: 4.5,
-            sprintSpeed: 7.0, // walkSpeed * 1.5
+            sprintSpeed: 6.25,
             totalSlides: 8,
             flashlightBattery: 1.0,
             onSoundEffect: flashOn,
@@ -82,8 +86,8 @@ class GameConfig {
                 enabled: true,
                 color: [1.0, 0.95, 0.8],
                 intensity: 1.2,
-                depletionRate: 0.05,
-                replenishRate: 0.015,
+                depletionRate: 0.025,
+                replenishRate: 0.020,
                 depletionCooldown: 2.0
             },
             ...overrides.lighting
@@ -103,10 +107,10 @@ class GameConfig {
             //     floatAmplitude: 0.3
             // },
             pillars: [
-                { dimensions: [1, 3, 1], position: [-8, 1.5, -8], color: [0.3, 0.5, 0.8, 1.0] },
-                { dimensions: [1, 3, 1], position: [ 8, 1.5, -8], color: [0.3, 0.8, 0.4, 1.0] },
-                { dimensions: [1, 3, 1], position: [-8, 1.5,  8], color: [0.8, 0.7, 0.2, 1.0] },
-                { dimensions: [1, 3, 1], position: [ 8, 1.5,  8], color: [0.7, 0.3, 0.8, 1.0] }
+                { dimensions: [0.95, 4.0, 0.95], collider: { radius: 0.5, height: 4.0 }, position: [-8, 0, -8], color: [0.3, 0.5, 0.8, 1.0] },
+                { dimensions: [0.95, 4.0, 0.95], collider: { radius: 0.5, height: 4.0 }, position: [ 8, 0, -8], color: [0.3, 0.8, 0.4, 1.0] },
+                { dimensions: [0.95, 4.0, 0.95], collider: { radius: 0.5, height: 4.0 }, position: [-8, 0,  8], color: [0.8, 0.7, 0.2, 1.0] },
+                { dimensions: [0.95, 4.0, 0.95], collider: { radius: 0.5, height: 4.0 }, position: [ 8, 0,  8], color: [0.7, 0.3, 0.8, 1.0] }
             ],
             maze: {
                 procedural: true,
@@ -150,7 +154,7 @@ class GameConfig {
             chaseSpeed: 8.5,
             stopDistance: 1.5,
             detectionDistance: 35.0,
-            unfreezeDelay: 1.35,
+            unfreezeDelay: 1.10,
             collider: {
                 radius: 0.5,
                 height: 2.2
@@ -197,5 +201,51 @@ class GameConfig {
 }
 
 
-// const defaultDiff = new GameConfig();
-// const hardDiff = new GameConfig();
+const defaultDiff = new GameConfig();
+const hardDiff = new GameConfig({
+    lighting: {
+        ambient: {
+            color: [0.08, 0.08, 0.12]
+        },
+        flashlight: {
+            enabled: true,
+            color: [1.0, 0.95, 0.8],
+            intensity: 1.2,
+            depletionRate: 0.05,
+            replenishRate: 0.015,
+            depletionCooldown: 3.5
+        },
+    },
+
+    monster: {
+        model: "prof",
+        initialPosition: [0, 0, -12],
+        color: [0.8, 0.8, 0.85, 1.0],
+        scale: [1.0, 1.0, 1.0],
+        speed: 8.0,
+        chaseSpeed: 12.5,
+        stopDistance: 1.5,
+        detectionDistance: 35.0,
+        unfreezeDelay: 0.35,
+        collider: {
+            radius: 0.5,
+            height: 2.2
+        },
+        visibility: {
+            sampleRatios: [0.15, 0.50, 0.85], // parte inferior, centro do tronco, cabeça
+            frustumMargin: 0.6                // margem conservadora (~raio do modelo OBJ)
+        },
+        teleport: {
+            enabled: true,
+            chaseRange: 20.0,
+            outOfRangeDuration: 5.0,
+            minDistance: 6.0,
+            maxDistance: 12.0,
+            cooldown: 10.0,
+            requireOcclusion: false,          // padrão híbrido: fora do frustum + prioriza oclusão por parede
+            subdivisionsPerCell: 2,
+            debugLog: true
+        },
+    },
+
+});

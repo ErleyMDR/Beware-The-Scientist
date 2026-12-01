@@ -171,6 +171,8 @@ class CollisionManager {
                 hitDist = CollisionTests.intersectRay_AABB(ray, collider);
             } else if (collider.type === 'Sphere') {
                 hitDist = CollisionTests.intersectRay_Sphere(ray, collider);
+            } else if (collider.type === 'Capsule') {
+                hitDist = CollisionTests.intersectRay_Capsule(ray, collider);
             }
 
             if (hitDist !== null && hitDist >= 0 && hitDist < closestDist) {

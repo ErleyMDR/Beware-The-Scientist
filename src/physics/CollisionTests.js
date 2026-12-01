@@ -288,4 +288,96 @@ class CollisionTests {
         if (t2 >= 0) return t2;
         return null;
     }
+
+    /**
+     * Interseção entre Raio e Cápsula (cilindro finito + dois hemisférios)
+     * @param {Ray} ray
+     * @param {CapsuleCollider} capsule
+     * @returns {number|null} Distância t até o impacto ou null se não houver colisão
+     */
+    static intersectRay_Capsule(ray, capsule) {
+        const ax = capsule.start[0], ay = capsule.start[1], az = capsule.start[2];
+        const bx = capsule.end[0], by = capsule.end[1], bz = capsule.end[2];
+        const r = capsule.radius;
+        const rSq = r * r;
+
+        const abx = bx - ax, aby = by - ay, abz = bz - az;
+        const abLen = Math.hypot(abx, aby, abz);
+
+        if (abLen < 1e-6) {
+            return this.intersectRay_Sphere(ray, { center: capsule.start, radius: r });
+        }
+
+        const invLen = 1.0 / abLen;
+        const ux = abx * invLen, uy = aby * invLen, uz = abz * invLen;
+
+        const ox = ray.origin[0], oy = ray.origin[1], oz = ray.origin[2];
+        const dx = ray.direction[0], dy = ray.direction[1], dz = ray.direction[2];
+
+        const aox = ox - ax, aoy = oy - ay, aoz = oz - az;
+        const aoDotU = aox * ux + aoy * uy + aoz * uz;
+        const dDotU = dx * ux + dy * uy + dz * uz;
+
+        const aoPerpX = aox - aoDotU * ux;
+        const aoPerpY = aoy - aoDotU * uy;
+        const aoPerpZ = aoz - aoDotU * uz;
+
+        const dPerpX = dx - dDotU * ux;
+        const dPerpY = dy - dDotU * uy;
+        const dPerpZ = dz - dDotU * uz;
+
+        let bestT = Infinity;
+
+        // 1. Corpo cilíndrico finito entre start e end
+        const a = dPerpX * dPerpX + dPerpY * dPerpY + dPerpZ * dPerpZ;
+        if (a > 1e-12) {
+            const b = 2.0 * (aoPerpX * dPerpX + aoPerpY * dPerpY + aoPerpZ * dPerpZ);
+            const c = (aoPerpX * aoPerpX + aoPerpY * aoPerpY + aoPerpZ * aoPerpZ) - rSq;
+            const disc = b * b - 4.0 * a * c;
+
+            if (disc >= 0) {
+                const sqrtDisc = Math.sqrt(disc);
+                const inv2A = 0.5 / a;
+                const roots = [(-b - sqrtDisc) * inv2A, (-b + sqrtDisc) * inv2A];
+                for (let i = 0; i < 2; i++) {
+                    const t = roots[i];
+                    if (t >= 0 && t < bestT) {
+                        const s = aoDotU + t * dDotU;
+                        if (s >= 0 && s <= abLen) {
+                            bestT = t;
+                        }
+                    }
+                }
+            }
+        }
+
+        // 2. Hemisfério externo em start (s <= 0) e em end (s >= abLen)
+        const testCap = (cx, cy, cz, isEnd) => {
+            const ocX = ox - cx, ocY = oy - cy, ocZ = oz - cz;
+            const b = 2.0 * (ocX * dx + ocY * dy + ocZ * dz);
+            const c = (ocX * ocX + ocY * ocY + ocZ * ocZ) - rSq;
+            const disc = b * b - 4.0 * c;
+            if (disc < 0) return;
+
+            const sqrtDisc = Math.sqrt(disc);
+            const roots = [(-b - sqrtDisc) * 0.5, (-b + sqrtDisc) * 0.5];
+            for (let i = 0; i < 2; i++) {
+                const t = roots[i];
+                if (t >= 0 && t < bestT) {
+                    const px = ox + t * dx - cx;
+                    const py = oy + t * dy - cy;
+                    const pz = oz + t * dz - cz;
+                    const proj = px * ux + py * uy + pz * uz;
+                    if (isEnd ? proj >= 0 : proj <= 0) {
+                        bestT = t;
+                    }
+                }
+            }
+        };
+
+        testCap(ax, ay, az, false);
+        testCap(bx, by, bz, true);
+
+        return Number.isFinite(bestT) ? bestT : null;
+    }
 }

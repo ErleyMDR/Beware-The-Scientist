@@ -114,26 +114,65 @@ class World {
         this.centerRect = this.collectibles[0]?.rect ?? null;
         this.collectible = this.collectibles[0]?.collectible ?? null;
 
-        // Pilares / referências adicionais de profundidade (estáticos)
+        // Pilares / referências adicionais de profundidade (estáticos, apoiados no chão Y=0)
         const pillarsList = environmentConfig.pillars ?? [
-            { dimensions: [1, 3, 1], position: [-8, 1.5, -8], color: [0.3, 0.5, 0.8, 1.0] },
-            { dimensions: [1, 3, 1], position: [ 8, 1.5, -8], color: [0.3, 0.8, 0.4, 1.0] },
-            { dimensions: [1, 3, 1], position: [-8, 1.5,  8], color: [0.8, 0.7, 0.2, 1.0] },
-            { dimensions: [1, 3, 1], position: [ 8, 1.5,  8], color: [0.7, 0.3, 0.8, 1.0] }
+            { dimensions: [0.95, 4.0, 0.95], collider: { radius: 0.5, height: 4.0 }, position: [-8, 0, -8], color: [0.3, 0.5, 0.8, 1.0] },
+            { dimensions: [0.95, 4.0, 0.95], collider: { radius: 0.5, height: 4.0 }, position: [ 8, 0, -8], color: [0.3, 0.8, 0.4, 1.0] },
+            { dimensions: [0.95, 4.0, 0.95], collider: { radius: 0.5, height: 4.0 }, position: [-8, 0,  8], color: [0.8, 0.7, 0.2, 1.0] },
+            { dimensions: [0.95, 4.0, 0.95], collider: { radius: 0.5, height: 4.0 }, position: [ 8, 0,  8], color: [0.7, 0.3, 0.8, 1.0] }
         ];
-        this.pillars = pillarsList.map(p =>
-            new Cube(p.dimensions[0], p.dimensions[1], p.dimensions[2], p.position, p.color)
-        );
+        const pillarMeshKey = environmentConfig.pillarModel ?? "pillars";
+        const selectedPillarMesh = models[pillarMeshKey] ?? models.pillars;
 
-        // Colisores AABB para todos os pilares
+        this.pillars = pillarsList.map(p => {
+            const basePos = [
+                p.position?.[0] ?? 0,
+                p.position?.[1] ?? 0,
+                p.position?.[2] ?? 0
+            ];
+            if (selectedPillarMesh) {
+                return new ModelObject(
+                    selectedPillarMesh,
+                    basePos,
+                    p.color ?? [0.8, 0.8, 0.85, 1.0],
+                    null,
+                    p.scale ?? [1, 1, 1]
+                );
+            }
+            const dims = p.dimensions ?? [0.95, 4.0, 0.95];
+            return new Cube(
+                dims[0], dims[1], dims[2],
+                [basePos[0], basePos[1] + dims[1] * 0.5, basePos[2]],
+                p.color ?? [0.8, 0.8, 0.85, 1.0],
+                null,
+                dims[1] / 2
+            );
+        });
+
+        // Colisores em cápsula para todos os pilares (bloqueiam movimento e visão)
         this.pillarColliders = this.pillars.map((pillar, i) => {
-            const p = pillarsList[i];
-            const aabb = AABBCollider.fromCube(p.position, p.dimensions, {
+            const p = pillarsList[i] ?? {};
+            const colConf = p.collider ?? {};
+            const scale = p.scale ?? [1, 1, 1];
+            const scaleXZ = Math.max(Math.abs(scale[0] ?? 1), Math.abs(scale[2] ?? 1));
+            const scaleY = Math.abs(scale[1] ?? 1);
+
+            const defaultRadius = p.radius ?? ((p.dimensions?.[0] ?? 1.0) * 0.5);
+            const defaultHeight = p.height ?? (p.dimensions?.[1] ?? 4.0);
+            const radius = (colConf.radius ?? defaultRadius) * scaleXZ;
+            const height = (colConf.height ?? defaultHeight) * scaleY;
+            const basePos = [
+                p.position?.[0] ?? 0,
+                p.position?.[1] ?? 0,
+                p.position?.[2] ?? 0
+            ];
+
+            const capsule = new CapsuleCollider(radius, height, basePos, {
                 parentEntity: pillar,
                 blocksMovement: true,
                 blocksVision: true
             });
-            return this.collisionManager.add(aabb);
+            return this.collisionManager.add(capsule);
         });
 
         // Estrutura do labirinto (gerada a partir de GameConfig.environment.maze)
@@ -627,6 +666,24 @@ class World {
         }
     }
 
+    _drawModel(renderer, modelObj, buffers, fallbackOptions = {}) {
+        if (!modelObj || !buffers) return;
+        if (modelObj.groups && modelObj.groups.length > 0) {
+            for (let i = 0; i < modelObj.groups.length; i++) {
+                const group = modelObj.groups[i];
+                renderer.drawMesh(buffers, modelObj.modelMatrix, {
+                    color: group.color,
+                    emissiveColor: group.emissive,
+                    emissiveIntensity: group.emissiveIntensity ?? 0.0,
+                    first: group.first,
+                    count: group.count
+                });
+            }
+        } else {
+            renderer.drawMesh(buffers, modelObj.modelMatrix, fallbackOptions);
+        }
+    }
+
     render(renderer) {
         // 1. Desenha o piso com textura
         renderer.drawMesh(this.floorBuffers, this.floor.modelMatrix, {
@@ -658,12 +715,14 @@ class World {
             }
         }
 
-        // 4. Desenha os pilares estáticos com textura de parede
+        const pillarFallback = {
+            texture: renderer.textures.pillars?.color ?? renderer.textures.pillars,
+            normalMap: renderer.textures.pillars?.normal ?? null
+        };
+
+        // 4. Desenha os pilares estáticos (materiais MTL quando disponíveis, ou textura fallback)
         for (let i = 0; i < this.pillars.length; i++) {
-            renderer.drawMesh(this.pillarBuffers[i], this.pillars[i].modelMatrix, {
-                texture: renderer.textures.pillars?.color ?? renderer.textures.pillars,
-                normalMap: renderer.textures.pillars?.normal ?? null
-            });
+            this._drawModel(renderer, this.pillars[i], this.pillarBuffers[i], pillarFallback);
         }
 
         // 4b. Desenha as paredes do labirinto com bump mapping (normal map)
@@ -675,24 +734,6 @@ class World {
         }
 
         // 5. Desenha o monstro (modelo OBJ com materiais MTL ou fallback texturizado/cor sólida)
-        if (this.monsterModel && this.monsterBuffers) {
-            if (this.monsterModel.groups && this.monsterModel.groups.length > 0) {
-                for (let i = 0; i < this.monsterModel.groups.length; i++) {
-                    const group = this.monsterModel.groups[i];
-                    renderer.drawMesh(this.monsterBuffers, this.monsterModel.modelMatrix, {
-                        color: group.color,
-                        emissiveColor: group.emissive,
-                        emissiveIntensity: group.emissiveIntensity ?? 0.0,
-                        first: group.first,
-                        count: group.count
-                    });
-                }
-            } else {
-                renderer.drawMesh(this.monsterBuffers, this.monsterModel.modelMatrix, {
-                    texture: renderer.textures.pillars?.color ?? renderer.textures.pillars,
-                    normalMap: renderer.textures.pillars?.normal ?? null
-                });
-            }
-        }
+        this._drawModel(renderer, this.monsterModel, this.monsterBuffers, pillarFallback);
     }
 }
