@@ -22,6 +22,9 @@ class Player {
         });
         this.collider.syncWithEye(this.camera.position, this.eyeHeight);
 
+        // Variavel para modo Debug
+        this.flashlightDepletionEnabled = true;
+
         // Lanterna (Fonte de luz móvel que acompanha o jogador)
         this.flashlight = {
             enabled: flashlightConfig.enabled ?? true,
@@ -39,7 +42,7 @@ class Player {
     }
 
     toggleFlashlight() {
-        if (this.flashlight.battery > 0.0) {
+        if (this.flashlight.battery > 0.0 || !this.flashlightDepletionEnabled) {
             this.flashlight.enabled = !this.flashlight.enabled;
 
             if (this.flashlight.enabled) {
@@ -65,6 +68,8 @@ class Player {
      */
     updateFlashlight(deltaTime) {
         if (!this.flashlight || deltaTime <= 0) return;
+
+        if (!this.flashlightDepletionEnabled) return;
 
         if (this.flashlight.enabled) {
             this.flashlight.battery = Math.max(

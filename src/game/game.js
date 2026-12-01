@@ -370,6 +370,21 @@ class Game {
             }
         }
 
+        if (this.player && this.player.flashlight) {
+            if (this.debugMode) {
+                // Desativa consumo e garante bateria cheia durante o Modo Debug
+                this.player.flashlightDepletionEnabled = false;
+                this.player.flashlight.battery = 1.0;
+                this.player.flashlight.cooldownRemaining = 0.0;
+            } else {
+                // Restaura consumo normal e níveis padrão da lanterna ao sair do Modo Debug
+                this.player.flashlightDepletionEnabled = true;
+                this.player.flashlight.battery = 1.0;
+                this.player.flashlight.cooldownRemaining = 0.0;
+            }
+            this.updateFlashlightHUD();
+        }
+
         this._fpsFrameCount = 0;
         this._fpsElapsedMs = 0;
 
