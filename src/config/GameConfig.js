@@ -103,6 +103,8 @@ class GameConfig {
                 { dimensions: [1, 3, 1], position: [ 8, 1.5,  8], color: [0.7, 0.3, 0.8, 1.0] }
             ],
             maze: {
+                procedural: true,
+                braidFactor: 0.3,
                 cellSize: 10,
                 wallHeight: 6.0,
                 tileUVSize: 3.5,
@@ -167,7 +169,7 @@ class GameConfig {
         const radius = (this.environment.maze.layout[0].length / 2) * this.environment.maze.cellSize;
         this.objectives = {
             totalRequiredSlides: 8,
-            spawnRadius: 5,
+            spawnRadius: radius,
             collectibles: [
                 {
                     id: 1,
