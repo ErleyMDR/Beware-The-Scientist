@@ -226,7 +226,7 @@ const hardDiff = new GameConfig({
         chaseSpeed: 12.5,
         stopDistance: 1.5,
         detectionDistance: 35.0,
-        unfreezeDelay: 0.35,
+        unfreezeDelay: 0.5,
         collider: {
             radius: 0.5,
             height: 2.2
@@ -239,8 +239,8 @@ const hardDiff = new GameConfig({
             enabled: true,
             chaseRange: 20.0,
             outOfRangeDuration: 5.0,
-            minDistance: 6.0,
-            maxDistance: 12.0,
+            minDistance: 15.0,
+            maxDistance: 20.0,
             cooldown: 10.0,
             requireOcclusion: false,          // padrão híbrido: fora do frustum + prioriza oclusão por parede
             subdivisionsPerCell: 2,
