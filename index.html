@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>3D Horror Maze - Slender / Weeping Angel</title>
+    <title>Beware The Scientist</title>
     <link rel="stylesheet" href="styles.css" />
 
     <!-- Bibliotecas de Álgebra Linear e Módulos do Jogo -->
@@ -37,8 +37,8 @@
 <body onload="init()">
     <div id="title-screen">
         <div class="title-container">
-            <h1 class="title-logo">3D HORROR MAZE</h1>
-            <p class="title-subtitle">Slender / Weeping Angel</p>
+            <h1 class="title-logo">Beware The Scientist</h1>
+            <p class="title-subtitle">Professor Cientista</p>
 
             <div id="title-menu" class="title-menu">
                 <button id="btn-start-game" class="title-btn" type="button">Iniciar Jogo</button>
@@ -69,12 +69,12 @@
                 <button id="btn-controls-back" class="title-btn title-btn-back" type="button">Voltar</button>
             </div>
 
-            <!-- Painel de Lore com texto placeholder -->
+            <!-- Painel de Lore -->
             <div id="title-lore-panel" class="title-subpanel" hidden>
                 <div class="lore-box">
                     <h2>Lore</h2>
                     <p class="lore-text">
-                        LOREM IPSUM DOLOR SIT AMET, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat. Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia deserunt mollit anim id est laborum.
+                        Na última noite do semestre, você volta ao laboratório para buscar os slides de Computação Gráfica. O primeiro está no chão. Quando você o recolhe, uma voz pergunta lá do corredor: “Lembra de Bresenham?” É o Professor Cientista, de jaleco e com o carimbo de REPROVADO na mão. Você olha para ele. Ele fica imóvel. Você baixa os olhos para o slide e ouve mais um passo. Encontre os outros slides antes que ele alcance você.
                     </p>
                 </div>
                 <button id="btn-lore-back" class="title-btn title-btn-back" type="button">Voltar</button>
@@ -85,6 +85,7 @@
     <div id="canvas-container" hidden="hidden">
         <canvas id="glcanvas1"></canvas>
         <div id="crosshair"></div>
+        <div id="monster-subtitle" role="status" hidden></div>
 
         <div id="hud">
             <h1>JOGO DE TERROR</h1>

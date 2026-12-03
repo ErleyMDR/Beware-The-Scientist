@@ -4,16 +4,15 @@
  * apenas parâmetros estáticos, valores padrão e regras de inicialização.
  */
 
-const collectSound = new Audio("src/assets/sound/651515__1bob__grab-item.wav");
-const flashOn = new Audio("src/assets/sound/flash-on.wav");
-const flashOff = new Audio("src/assets/sound/flash-off.wav");
+const collectSound = new Audio("src/assets/sound/slide-coletado.mp3");
+const flashlightClick = new Audio("src/assets/sound/clique-lanterna.mp3");
 const flashlightFailSound = new Audio("src/assets/sound/FlashError.ogg");
 
 
 class GameConfig {
     constructor(overrides = {}) {
         this.general = {
-            title: "3D Horror Maze - Slender / Weeping Angel",
+            title: "Beware The Scientist",
             targetFPS: 60,
             canvasId: "glcanvas1",
             ...overrides.general
@@ -57,8 +56,8 @@ class GameConfig {
             sprintSpeed: 6.25,
             totalSlides: 8,
             flashlightBattery: 1.0,
-            onSoundEffect: flashOn,
-            offSoundEffect: flashOff,
+            onSoundEffect: flashlightClick,
+            offSoundEffect: flashlightClick,
             failSoundEffect: flashlightFailSound,
             collider: {
                 radius: 0.4,
