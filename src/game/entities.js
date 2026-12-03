@@ -7,6 +7,10 @@ class Player {
         this.alive = true;
         this.camera = camera;
         this.collectedCount = 0;
+        this.footstep = new Audio("src/assets/sound/passo.wav");
+        this.footstep.volume = 0.32;
+        this.distanceToNextStep = 0.25;
+        this.leftStep = true;
         this.totalSlides = playerConfig.totalSlides ?? 8;
 
         // Configurações do colisor em cápsula
@@ -41,18 +45,26 @@ class Player {
         };
     }
 
+    updateFootsteps(distance) {
+        if (distance <= 0.0001) return;
+        this.distanceToNextStep -= distance;
+        if (this.distanceToNextStep > 0) return;
+
+        this.distanceToNextStep += 2.1;
+        this.footstep.playbackRate = this.leftStep ? 0.95 : 1.05;
+        this.leftStep = !this.leftStep;
+        this.footstep.currentTime = 0;
+        this.footstep.play().catch(() => {}); // O navegador pode bloquear áudio sem interação.
+    }
+
     toggleFlashlight() {
         if (this.flashlight.battery > 0.0 || !this.flashlightDepletionEnabled) {
             this.flashlight.enabled = !this.flashlight.enabled;
 
-            if (this.flashlight.enabled) {
-                if (this.flashlight.onSoundEffect && typeof this.flashlight.onSoundEffect.play === "function") {
-                    this.flashlight.onSoundEffect.play().then(r => r);
-                }
-            } else {
-                if (this.flashlight.offSoundEffect && typeof this.flashlight.offSoundEffect.play === "function") {
-                    this.flashlight.offSoundEffect.play().then(r => r);
-                }
+            const click = this.flashlight.enabled ? this.flashlight.onSoundEffect : this.flashlight.offSoundEffect;
+            if (click) {
+                click.currentTime = 0;
+                click.play().catch(error => console.warn("Falha ao tocar clique da lanterna", error));
             }
         } else {
             this.flashlight.enabled = false;
@@ -248,9 +260,11 @@ class Collectible {
      * Marca o item como coletado
      */
     collect() {
+        if (this.collected) return;
         this.collected = true;
         if (this.soundEffect !== undefined) {
-            this.soundEffect.play().then(r => r);
+            this.soundEffect.currentTime = 0;
+            this.soundEffect.play().catch(error => console.warn("Falha ao tocar som de coleta", error));
         } else {
             console.error(`Erro ao tocar efeito sonoro de coletável: soundEffect = ${this.soundEffect}`)
         }

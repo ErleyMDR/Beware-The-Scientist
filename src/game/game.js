@@ -15,8 +15,26 @@ class Game {
         this.gameOverDisplayed = false;
         this.gameWinDisplayed = false;
         this.canvas = canvas;
+        this.monsterSubtitle = document.getElementById("monster-subtitle");
+        this.monsterSpeechCooldown = 0;
+        this.monsterTerms = ["Flood Fill", "Bresenham", "Set Pixel", "Rasterização", "Viewport", "Textura"];
+        this.nextMonsterTermIndex = 0;
+        this.monsterSubtitleTime = 0;
+        this.monsterUtterance = null;
         this.config = config;
 
+        this.backgroundMusic = new Audio("src/assets/sound/fim-de-semestre.ogg");
+        this.backgroundMusic.loop = true;
+        this.backgroundMusic.volume = 0.45;
+        this.canvas.addEventListener("click", () => this.playBackgroundMusic());
+
+        this.captureSound = new Audio("src/assets/sound/fahhhhh.mp3");
+        this.captureLaugh = new Audio("src/assets/sound/risada-professor.wav");
+        this.captureSound.addEventListener("ended", () => {
+            if (this.state !== "GAME_OVER") return;
+            this.captureLaugh.currentTime = 0;
+            this.captureLaugh.play().catch(error => console.warn("Falha ao tocar risada do professor", error));
+        });
         this.winJingle = new Audio("src/assets/sound/ShiftComplete.ogg")
         this.jinglePlayed = false;
 
@@ -373,6 +391,15 @@ class Game {
     /**
      * Inicia o jogo a partir da tela de título, exibindo o canvas e liberando o loop de gameplay.
      */
+    playBackgroundMusic() {
+        if (this.state !== "PLAYING" || !this.backgroundMusic.paused) return;
+        this.backgroundMusic.play().catch(error => {
+            if (error.name !== "NotAllowedError" && error.name !== "AbortError") {
+                console.warn("Falha ao tocar a trilha", error);
+            }
+        });
+    }
+
     startGameplay() {
         if (this.state !== "TITLE") return;
 
@@ -402,6 +429,7 @@ class Game {
 
         this.lastTime = performance.now();
         this.state = "PLAYING";
+        this.playBackgroundMusic();
         this.updateSlidesHUD();
         this.updateFlashlightHUD();
 
@@ -546,6 +574,7 @@ class Game {
     }
 
     start() {
+        this.playBackgroundMusic();
         this.lastTime = performance.now();
         requestAnimationFrame((time) => this._loop(time));
     }
@@ -599,6 +628,7 @@ class Game {
     update(deltaTime) {
         // Atualiza movimentação da câmera e jogador com resolução de colisão contra obstáculos
         const collisionManager = this.world ? this.world.collisionManager : null;
+        const [previousX, , previousZ] = this.camera.position;
         this.camera.update(
             deltaTime,
             collisionManager,
@@ -607,6 +637,10 @@ class Game {
         );
         if (this.player) {
             this.player.syncCollider();
+            if (!this.camera.flyEnabled) {
+                const [x, , z] = this.camera.position;
+                this.player.updateFootsteps(Math.hypot(x - previousX, z - previousZ));
+            }
             this.player.updateFlashlight(deltaTime);
             this.updateFlashlightHUD();
         }
@@ -615,6 +649,39 @@ class Game {
         const aspect = this.canvas.width / this.canvas.height;
 
         this.world.update(deltaTime, this.player, this.camera, aspect);
+        this.updateMonsterSpeech(deltaTime);
+    }
+
+    updateMonsterSpeech(deltaTime) {
+        if (this.state !== "PLAYING" || !this.player.alive || !this.monsterSubtitle) return;
+        this.monsterSubtitleTime = Math.max(0, this.monsterSubtitleTime - deltaTime);
+        this.monsterSubtitle.hidden = this.monsterSubtitleTime === 0;
+        this.monsterSpeechCooldown = Math.max(0, this.monsterSpeechCooldown - deltaTime);
+
+        if (this.monsterSpeechCooldown > 0 || this.world.monster?.state !== "CHASING") return;
+
+        this.monsterSpeechCooldown = 14;
+        this.monsterSubtitleTime = 2.6;
+        const term = this.monsterTerms[this.nextMonsterTermIndex];
+        this.nextMonsterTermIndex = (this.nextMonsterTermIndex + 1) % this.monsterTerms.length;
+        this.monsterSubtitle.textContent = `Professor Cientista: ${term}…`;
+        this.monsterSubtitle.hidden = false;
+
+        if (!window.speechSynthesis || !window.SpeechSynthesisUtterance) return;
+        const speech = new window.SpeechSynthesisUtterance(`${term}…`);
+        speech.lang = "pt-BR";
+        speech.rate = 0.78;
+        this.monsterUtterance = speech;
+        speech.onend = speech.onerror = () => {
+            if (this.monsterUtterance === speech) this.monsterUtterance = null;
+        };
+        window.speechSynthesis.speak(speech);
+    }
+
+    stopMonsterSpeech() {
+        if (this.monsterSubtitle) this.monsterSubtitle.hidden = true;
+        if (this.monsterUtterance) window.speechSynthesis.cancel();
+        this.monsterUtterance = null;
     }
 
     render() {
@@ -650,13 +717,18 @@ class Game {
     winGame() {
         if (this.state !== "GAME_OVER") {
             this.state = "GAME_WON";
+            this.stopMonsterSpeech();
+            this.backgroundMusic.pause();
         }
     }
 
     gameOver() {
-        if (this.state !== "GAME_WON") {
-            this.state = "GAME_OVER";
-        }
+        if (this.state !== "PLAYING") return;
+        this.state = "GAME_OVER";
+        this.stopMonsterSpeech();
+        this.backgroundMusic.pause();
+        this.captureSound.currentTime = 0;
+        this.captureSound.play().catch(error => console.warn("Falha ao tocar som de captura", error));
     }
 
     _hideGameplayOverlays() {

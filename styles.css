@@ -650,3 +650,18 @@ h2.game-over-title {
 .cannon-piece:nth-child(16) { --dx: 28vw; --peak: 74vh; background: #4ade80; width: 10px; height: 15px; animation-delay: 0.05s; }
 .cannon-piece:nth-child(17) { --dx: 22vw; --peak: 82vh; background: #e879f9; width: 8px;  height: 16px; animation-delay: 0.12s; }
 .cannon-piece:nth-child(18) { --dx: 16vw; --peak: 88vh; background: #a5d6a7; width: 11px; height: 13px; animation-delay: 0.04s; }
+
+#monster-subtitle {
+    position: fixed;
+    z-index: 20;
+    bottom: 12vh;
+    left: 50%;
+    transform: translateX(-50%);
+    max-width: 90vw;
+    padding: 0.5rem 0.85rem;
+    border-radius: 0.35rem;
+    background: rgba(0, 0, 0, 0.85);
+    color: white;
+    text-align: center;
+    pointer-events: none;
+}
