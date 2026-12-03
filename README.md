@@ -6,7 +6,7 @@ Jogo 3D de terror cômico desenvolvido para a disciplina de Computação Gráfic
 
 Você pode jogar diretamente pelo navegador no GitHub Pages:
 
-- **Jogar online:** [https://erleymdr.github.io](https://erleymdr.github.io)
+- **Jogar online:** [https://erleymdr.github.io/Beware-The-Scientist/](https://erleymdr.github.io/Beware-The-Scientist/)
 
 No menu inicial, clique em **Iniciar Jogo** e escolha a dificuldade **Normal** ou **Difícil**. Explore o labirinto, aproxime-se dos slides para coletá-los e acompanhe o contador na tela. Você vence ao recolher todos os slides. Se o Professor Cientista alcançar você, a partida termina. A lanterna ajuda a enxergar, mas possui bateria limitada (com recarga automática ao desligar e cooldown ao zerar).
 
